@@ -66,7 +66,7 @@ class GroqProvider(LLMProvider):
                     {"role": "user", "content": user_message},
                 ],
                 response_format={"type": "json_object"},
-                temperature=0.2,
+                temperature=0,
                 max_tokens=512,
             )
         except Exception as exc:

@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     groq_max_retries: int = 2
     gemini_api_key: str = ""
 
+    # -- Embedding Model (Gemini) -------------------------------------------
+    embedding_model_name: str = "gemini-embedding-001"
+    embedding_api_timeout: float = 30.0  # seconds before TimeoutError
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"
