@@ -59,6 +59,63 @@ class DuplicateDetectedError(SatharkError):
         )
 
 
+class UserNotFoundError(SatharkError):
+    """Raised when a user lookup yields no results."""
+
+    def __init__(self, identifier: str):
+        super().__init__(
+            message=f"User '{identifier}' not found.",
+            status_code=404,
+        )
+
+
+class UserAlreadyExistsError(SatharkError):
+    """Raised when registering an e-mail that already exists."""
+
+    def __init__(self, email: str):
+        super().__init__(
+            message=f"A user with e-mail '{email}' already exists.",
+            status_code=409,
+        )
+
+
+class AuthenticationError(SatharkError):
+    """Raised when credentials are invalid or a token cannot be verified."""
+
+    def __init__(self, detail: str = "Invalid credentials."):
+        super().__init__(message=detail, status_code=401)
+
+
+class AuthorizationError(SatharkError):
+    """Raised when the authenticated user lacks permission for an action."""
+
+    def __init__(self, detail: str = "Insufficient permissions."):
+        super().__init__(message=detail, status_code=403)
+
+
+class InvalidFileTypeError(SatharkError):
+    """Raised when an uploaded file has an unsupported MIME type or extension."""
+
+    def __init__(self, filename: str, allowed: list[str]):
+        super().__init__(
+            message=(
+                f"File '{filename}' has an unsupported type. "
+                f"Allowed: {', '.join(allowed)}."
+            ),
+            status_code=422,
+        )
+
+
+class FileSizeLimitError(SatharkError):
+    """Raised when an uploaded file exceeds the permitted size limit."""
+
+    def __init__(self, max_mb: int):
+        super().__init__(
+            message=f"File exceeds the maximum upload size of {max_mb} MB.",
+            status_code=413,
+        )
+
+
 # ---------------------------------------------------------------------------
 # Exception handlers (register in main.py)
 # ---------------------------------------------------------------------------
@@ -67,7 +124,11 @@ async def sathark_error_handler(_request: Request, exc: SatharkError) -> JSONRes
     logger.warning("Domain error: {msg}", msg=exc.message)
     return JSONResponse(
         status_code=exc.status_code,
-        content={"detail": exc.message},
+        content={
+            "success": False,
+            "message": exc.message,
+            "errors": [exc.message],
+        },
     )
 
 
@@ -76,5 +137,9 @@ async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSON
     logger.exception("Unhandled exception")
     return JSONResponse(
         status_code=500,
-        content={"detail": "Internal server error."},
+        content={
+            "success": False,
+            "message": "Internal server error.",
+            "errors": [str(exc)],
+        },
     )

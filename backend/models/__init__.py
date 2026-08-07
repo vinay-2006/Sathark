@@ -2,13 +2,29 @@
 # models — SQLAlchemy ORM models package
 # =============================================================================
 # Re-exports for convenient imports:
-#   from models import Base, Complaint
+#   from models import Base, User, Complaint, Notification, TimelineEvent
+#
+# IMPORTANT: All models must be imported here so that SQLAlchemy's mapper
+# registry is populated before ``Base.metadata.create_all()`` is called
+# in the application lifespan.
 # =============================================================================
 
-from models.base import Base
+from models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 from models.complaint import Complaint
+from models.notification import Notification, NotificationType
+from models.timeline import TimelineEvent
+from models.user import User, UserRole
 
 __all__ = [
+    # Base
     "Base",
+    "TimestampMixin",
+    "UUIDPrimaryKeyMixin",
+    # Domain models
+    "User",
+    "UserRole",
     "Complaint",
+    "Notification",
+    "NotificationType",
+    "TimelineEvent",
 ]

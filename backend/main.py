@@ -14,7 +14,9 @@ from typing import AsyncGenerator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from loguru import logger
+from pathlib import Path
 
 from api.router import api_router
 from config import Settings, get_settings, setup_logging
@@ -31,13 +33,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     Startup:
         - Initialise logging
-        - Connect to database
-        - Connect to Redis
-        - Warm up AI model caches (when implemented)
+        - Create all database tables (idempotent — safe on every boot)
+        - Serve static uploads directory
 
     Shutdown:
-        - Dispose database engine
-        - Close Redis pool
+        - Dispose database engine connection pool
     """
     settings = get_settings()
     setup_logging(settings)
@@ -48,19 +48,28 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         env=settings.app_env,
     )
 
-    # TODO: Initialise database connection pool
-    # from utils.database import engine
-    # async with engine.begin() as conn:
-    #     await conn.run_sync(Base.metadata.create_all)
+    # -- Database initialisation --------------------------------------------
+    # Import models to ensure all ORM classes are registered in Base.metadata
+    # before create_all is called.  This is idempotent — existing tables are
+    # not dropped or modified.
+    from models import Base  # noqa: F401 — triggers registration of all models
+    from utils.database import engine, dispose_engine
 
-    # TODO: Initialise Redis connection pool
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    logger.info("Database tables verified / created.")
+
+    # -- Ensure upload directories exist ------------------------------------
+    from utils.storage import AUDIO_DIR, IMAGES_DIR
+    IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+    logger.info("Upload directories ready at {}", IMAGES_DIR.parent)
 
     yield  # ← Application is running
 
-    # --- Shutdown -----------------------------------------------------------
+    # -- Shutdown ------------------------------------------------------------
     logger.info("Shutting down {name}…", name=settings.app_name)
-    # TODO: await dispose_engine()
-    # TODO: await redis_pool.close()
+    await dispose_engine()
 
 
 # ---------------------------------------------------------------------------
@@ -75,8 +84,8 @@ def create_app() -> FastAPI:
         version=settings.app_version,
         description=(
             "Backend API for the SATHARK AI Citizen Complaint Pipeline. "
-            "Orchestrates Speech Intake, NLP Analysis, Duplicate Detection, "
-            "and Triage agents."
+            "Orchestrates Authentication, Complaint Management, Speech Intake, "
+            "NLP Analysis, Duplicate Detection, and Triage agents."
         ),
         docs_url="/docs",
         redoc_url="/redoc",
@@ -101,6 +110,11 @@ def create_app() -> FastAPI:
 
     # -- Routers ------------------------------------------------------------
     app.include_router(api_router, prefix="/api/v1")
+
+    # -- Static files (uploaded media) --------------------------------------
+    uploads_dir = Path(__file__).resolve().parent / "uploads"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
     return app
 

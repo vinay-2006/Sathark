@@ -7,7 +7,16 @@
 
 from fastapi import APIRouter
 
-from api.endpoints import complaints, health, pipeline, speech, triage
+from api.endpoints import (
+    auth,
+    complaints,
+    health,
+    notifications,
+    pipeline,
+    speech,
+    timeline,
+    triage,
+)
 
 api_router = APIRouter()
 
@@ -17,6 +26,13 @@ api_router.include_router(
     tags=["Health"],
 )
 
+# -- Authentication --------------------------------------------------------
+api_router.include_router(
+    auth.router,
+    prefix="/auth",
+    tags=["Authentication"],
+)
+
 # -- Speech Processing -----------------------------------------------------
 api_router.include_router(
     speech.router,
@@ -24,11 +40,25 @@ api_router.include_router(
     tags=["Speech"],
 )
 
-# -- Complaints CRUD ------------------------------------------------------
+# -- Complaints CRUD -------------------------------------------------------
 api_router.include_router(
     complaints.router,
     prefix="/complaints",
     tags=["Complaints"],
+)
+
+# -- Notifications ---------------------------------------------------------
+api_router.include_router(
+    notifications.router,
+    prefix="/notifications",
+    tags=["Notifications"],
+)
+
+# -- Timeline / Audit Trail ------------------------------------------------
+api_router.include_router(
+    timeline.router,
+    prefix="/timeline",
+    tags=["Timeline"],
 )
 
 # -- Pipeline Trigger ------------------------------------------------------
