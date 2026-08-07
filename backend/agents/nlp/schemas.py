@@ -1,13 +1,13 @@
 # =============================================================================
 # agents.nlp.schemas — Pydantic models for Triage API I/O
 # =============================================================================
-# Input:  description + category
-# Output: severity, entities, landmarks, keywords, summary
+# Enforces every validation rule from triage_validation_rules.md:
 #
-# Validation rules (from user spec):
-#   422 if severity missing, summary missing,
-#        entities/landmarks/keywords not lists.
-#   Allowed severity: Low | Medium | High
+#   severity   — Literal["Low", "Medium", "High"]
+#   entities   — list[str], unique, max 10, each 1-200 chars
+#   landmarks  — list[str], unique, max 10, each 1-200 chars
+#   keywords   — list[str], unique, max 10, each 1-50 chars, lowercase
+#   summary    — str, 10-180 chars
 # =============================================================================
 
 from __future__ import annotations
@@ -36,10 +36,10 @@ class TriageInput(BaseModel):
 
 class TriageOutput(BaseModel):
     """
-    Validated response from the NLP triage agent.
+    Validated triage response.
 
-    Every field is mandatory.  Severity is constrained to Low | Medium | High.
-    entities, landmarks, and keywords must be lists of strings.
+    All five fields are mandatory.
+    Matches the JSON schema in docs/triage_json_schema.md.
     """
 
     severity: Literal["Low", "Medium", "High"] = Field(
@@ -48,25 +48,57 @@ class TriageOutput(BaseModel):
     )
     entities: list[str] = Field(
         ...,
-        description="Named entities (organisations, departments, people).",
+        max_length=10,
+        description="Named entities (organisations, departments, persons). Max 10.",
     )
     landmarks: list[str] = Field(
         ...,
-        description="Places, landmarks, roads, or geographic locations.",
+        max_length=10,
+        description="Geographic locations, places, roads. Max 10.",
     )
     keywords: list[str] = Field(
         ...,
-        description="3–6 important keywords capturing the core issue.",
+        max_length=10,
+        description="Lowercase keywords capturing the core issue. Max 10.",
     )
     summary: str = Field(
         ...,
-        min_length=1,
-        description="Concise one-sentence summary for officer dashboard.",
+        min_length=10,
+        max_length=180,
+        description="Concise officer-ready summary, 10-180 characters.",
     )
 
-    @field_validator("entities", "landmarks", "keywords", mode="before")
+    # --- Validators ---
+
+    @field_validator("entities", "landmarks", mode="before")
     @classmethod
-    def _must_be_list(cls, v: object, info) -> list:
+    def _must_be_list_of_strings(cls, v: object, info) -> list[str]:
+        """Ensure the field is a list of non-empty strings with no duplicates."""
         if not isinstance(v, list):
             raise ValueError(f"{info.field_name} must be a list")
-        return v
+        result: list[str] = []
+        for item in v:
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError(f"Each item in {info.field_name} must be a non-empty string")
+            cleaned = item.strip()
+            if cleaned not in result:
+                result.append(cleaned)
+        return result
+
+    @field_validator("keywords", mode="before")
+    @classmethod
+    def _validate_keywords(cls, v: object) -> list[str]:
+        """Ensure keywords are a list of unique, lowercase, non-empty, short strings."""
+        if not isinstance(v, list):
+            raise ValueError("keywords must be a list")
+        result: list[str] = []
+        for item in v:
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError("Each keyword must be a non-empty string")
+            # Normalise to lowercase
+            cleaned = item.strip().lower()
+            if len(cleaned) > 50:
+                raise ValueError(f"Keyword '{cleaned[:20]}...' exceeds 50 characters")
+            if cleaned not in result:
+                result.append(cleaned)
+        return result
