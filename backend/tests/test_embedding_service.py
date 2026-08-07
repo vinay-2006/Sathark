@@ -26,10 +26,16 @@ from agents.embedding.exceptions import (
     DatabaseError,
     EmptyTextError,
     InvalidResponseError,
+    TextTooLongError,
     TimeoutError,
 )
 from agents.embedding.provider import EmbeddingProvider
-from agents.embedding.schemas import EmbeddingInput, EmbeddingResult, GEMINI_EMBEDDING_DIMENSION
+from agents.embedding.schemas import (
+    EmbeddingInput,
+    EmbeddingMetadata,
+    EmbeddingResult,
+    GEMINI_EMBEDDING_DIMENSION,
+)
 from services.embedding_service import EmbeddingService
 
 # ---------------------------------------------------------------------------
@@ -72,6 +78,18 @@ class MockEmbeddingProvider(EmbeddingProvider):
     @property
     def model_name(self) -> str:
         return "gemini-embedding-001"
+
+    async def encode_many(
+        self, texts: list[str]
+    ) -> list[list[float] | Exception]:
+        results: list[list[float] | Exception] = []
+        for text in texts:
+            try:
+                vec = await self.encode(text)
+                results.append(vec)
+            except Exception as exc:
+                results.append(exc)
+        return results
 
     async def encode(self, text: str) -> list[float]:
         if self._api_failure:
@@ -475,3 +493,286 @@ class TestSchemas:
 
     def test_gemini_dimension_constant_is_3072(self):
         assert GEMINI_EMBEDDING_DIMENSION == 3072
+
+    def test_embedding_result_metadata_optional(self):
+        """Existing callers can create EmbeddingResult without metadata."""
+        r = EmbeddingResult(
+            embedding_id="no-meta",
+            dimension=3072,
+            embedding=MOCK_VECTOR,
+        )
+        assert r.metadata is None
+
+
+# ===========================================================================
+# EMBEDDING METADATA (Task 7)
+# ===========================================================================
+class TestEmbeddingMetadata:
+
+    def test_metadata_build_fields(self):
+        meta = EmbeddingMetadata.build(
+            dimension=3072,
+            latency_ms=514.2,
+            cached=False,
+            retry_count=1,
+            model="gemini-embedding-001",
+        )
+        assert meta.dimension == 3072
+        assert meta.latency_ms == 514.2
+        assert meta.cached is False
+        assert meta.retry_count == 1
+        assert meta.model == "gemini-embedding-001"
+        assert meta.created_at  # non-empty ISO timestamp
+
+    def test_metadata_cached_flag(self):
+        meta = EmbeddingMetadata.build(
+            dimension=3072, latency_ms=0.0, cached=True,
+            retry_count=0, model="gemini-embedding-001",
+        )
+        assert meta.cached is True
+        assert meta.latency_ms == 0.0
+
+    def test_metadata_latency_rounded(self):
+        meta = EmbeddingMetadata.build(
+            dimension=3072, latency_ms=123.456789,
+            cached=False, retry_count=0, model="m",
+        )
+        assert meta.latency_ms == 123.46  # rounded to 2dp
+
+
+# ===========================================================================
+# EMBED_MANY — batch (Task 6)
+# ===========================================================================
+class TestEmbedMany:
+
+    @pytest.mark.asyncio
+    async def test_embed_many_returns_list(self):
+        service, _ = _make_service()
+        results = await service.embed_many([
+            EmbeddingInput(text="Complaint A pothole road."),
+            EmbeddingInput(text="Complaint B garbage bins."),
+        ])
+        assert isinstance(results, list)
+        assert len(results) == 2
+
+    @pytest.mark.asyncio
+    async def test_embed_many_all_success(self):
+        service, _ = _make_service()
+        results = await service.embed_many([
+            EmbeddingInput(text="Pothole near CBIT."),
+            EmbeddingInput(text="Flooding near Miyapur."),
+            EmbeddingInput(text="Garbage not collected."),
+        ])
+        for r in results:
+            assert isinstance(r, EmbeddingResult)
+
+    @pytest.mark.asyncio
+    async def test_embed_many_empty_batch(self):
+        service, _ = _make_service()
+        results = await service.embed_many([])
+        assert results == []
+
+    @pytest.mark.asyncio
+    async def test_embed_many_partial_failure(self):
+        """One item failing should not kill the rest."""
+        service, _ = _make_service(api_failure=True)
+        # All will fail with api_failure=True; partial means each fails independently
+        results = await service.embed_many([
+            EmbeddingInput(text="Complaint A."),
+            EmbeddingInput(text="Complaint B."),
+        ])
+        assert len(results) == 2
+        for r in results:
+            assert isinstance(r, Exception)
+
+
+# ===========================================================================
+# CONFIG (Task 1)
+# ===========================================================================
+class TestConfig:
+
+    def test_config_imports(self):
+        from config.embedding import cfg
+        assert cfg.EMBEDDING_MODEL == "gemini-embedding-001"
+        assert cfg.EMBEDDING_DIMENSION == 3072
+        assert cfg.SIMILARITY_THRESHOLD == 0.85
+        assert cfg.LOCATION_RADIUS_METERS == 50.0
+
+    def test_config_retry_defaults(self):
+        from config.embedding import cfg
+        assert cfg.MAX_RETRIES == 3
+        assert cfg.INITIAL_BACKOFF == 1.0
+        assert cfg.MAX_BACKOFF == 16.0
+        assert cfg.JITTER_FACTOR == 0.20
+
+    def test_config_cache_default(self):
+        from config.embedding import cfg
+        assert cfg.CACHE_SIZE == 1024
+
+    def test_config_retryable_codes(self):
+        from config.embedding import cfg
+        assert "429" in cfg.RETRYABLE_HTTP_CODES
+        assert "503" in cfg.RETRYABLE_HTTP_CODES
+
+    def test_config_non_retryable_codes(self):
+        from config.embedding import cfg
+        assert "400" in cfg.NON_RETRYABLE_HTTP_CODES
+        assert "401" in cfg.NON_RETRYABLE_HTTP_CODES
+        assert "403" in cfg.NON_RETRYABLE_HTTP_CODES
+
+
+# ===========================================================================
+# METRICS COLLECTOR (Task 2)
+# ===========================================================================
+class TestMetricsCollector:
+
+    def _fresh(self):
+        from utils.embedding_metrics import EmbeddingMetricsCollector
+        return EmbeddingMetricsCollector()
+
+    def test_initial_summary_zeros(self):
+        m = self._fresh()
+        s = m.get_summary()
+        assert s["total_calls"] == 0
+        assert s["total_failures"] == 0
+        assert s["cache"]["hits"] == 0
+
+    def test_record_success_increments_calls(self):
+        m = self._fresh()
+        m.record_call(text_length=50, latency_ms=200, dimension=3072,
+                      cached=False, retry_count=0, success=True)
+        assert m.get_summary()["total_calls"] == 1
+        assert m.get_summary()["total_failures"] == 0
+
+    def test_record_failure_increments_failures(self):
+        m = self._fresh()
+        m.record_call(text_length=50, latency_ms=100, dimension=0,
+                      cached=False, retry_count=1, success=False,
+                      error_type="APIError")
+        s = m.get_summary()
+        assert s["total_failures"] == 1
+
+    def test_cache_hit_tracked(self):
+        m = self._fresh()
+        m.record_call(text_length=50, latency_ms=0, dimension=3072,
+                      cached=True, retry_count=0, success=True)
+        assert m.get_summary()["cache"]["hits"] == 1
+        assert m.get_summary()["cache"]["misses"] == 0
+
+    def test_cache_miss_tracked(self):
+        m = self._fresh()
+        m.record_call(text_length=50, latency_ms=500, dimension=3072,
+                      cached=False, retry_count=0, success=True)
+        assert m.get_summary()["cache"]["misses"] == 1
+
+    def test_latency_percentiles(self):
+        m = self._fresh()
+        # Record 10 calls with known latencies
+        for i in range(1, 11):
+            m.record_call(text_length=10, latency_ms=float(i * 100),
+                          dimension=3072, cached=False, retry_count=0, success=True)
+        s = m.get_summary()["latency_ms"]
+        assert s["avg"] == 550.0     # average of 100..1000
+        assert s["p50"] >= 500.0
+        assert s["p95"] >= 900.0
+        assert s["samples"] == 10
+
+    def test_similarity_recording(self):
+        m = self._fresh()
+        m.record_similarity(score=0.95, is_duplicate=True, threshold=0.85)
+        m.record_similarity(score=0.70, is_duplicate=False, threshold=0.85)
+        s = m.get_summary()["similarity"]
+        assert s["total_comparisons"] == 2
+        assert s["duplicates_found"] == 1
+
+    def test_reset_clears_all(self):
+        m = self._fresh()
+        m.record_call(text_length=50, latency_ms=200, dimension=3072,
+                      cached=False, retry_count=0, success=True)
+        m.reset()
+        assert m.get_summary()["total_calls"] == 0
+
+
+# ===========================================================================
+# TEXT NORMALIZATION (Task 3 / 5)
+# ===========================================================================
+class TestTextNormalization:
+
+    def test_normalize_strips_whitespace(self):
+        from agents.embedding.gemini_provider import _normalize_text
+        assert _normalize_text("  hello  ") == "hello"
+
+    def test_normalize_collapses_spaces(self):
+        from agents.embedding.gemini_provider import _normalize_text
+        assert _normalize_text("a   b   c") == "a b c"
+
+    def test_normalize_lowercase(self):
+        from agents.embedding.gemini_provider import _normalize_text
+        assert _normalize_text("Large Pothole") == "large pothole"
+
+    def test_normalize_tabs_and_newlines(self):
+        from agents.embedding.gemini_provider import _normalize_text
+        assert _normalize_text("hello\t\nworld") == "hello world"
+
+    def test_sha256_consistent(self):
+        from agents.embedding.gemini_provider import _sha256
+        assert _sha256("hello") == _sha256("hello")
+
+    def test_sha256_different_inputs(self):
+        from agents.embedding.gemini_provider import _sha256
+        assert _sha256("hello") != _sha256("world")
+
+    def test_lru_cache_stores_and_retrieves(self):
+        from agents.embedding.gemini_provider import _LRUCache
+        c = _LRUCache(capacity=2)
+        c.put("k1", [0.1, 0.2])
+        c.put("k2", [0.3, 0.4])
+        assert c.get("k1") == [0.1, 0.2]
+        assert c.get("k2") == [0.3, 0.4]
+
+    def test_lru_cache_evicts_oldest(self):
+        from agents.embedding.gemini_provider import _LRUCache
+        c = _LRUCache(capacity=2)
+        c.put("k1", [1.0])
+        c.put("k2", [2.0])
+        c.put("k3", [3.0])   # should evict k1
+        assert c.get("k1") is None
+        assert c.get("k2") is not None
+        assert c.get("k3") is not None
+
+    def test_lru_cache_miss_returns_none(self):
+        from agents.embedding.gemini_provider import _LRUCache
+        c = _LRUCache(capacity=10)
+        assert c.get("nonexistent") is None
+
+    def test_jitter_delay_within_bounds(self):
+        from agents.embedding.gemini_provider import _jittered_delay
+        import random
+        random.seed(42)
+        delay = _jittered_delay(attempt=1, initial=1.0, maximum=16.0, jitter=0.20)
+        assert 0.8 <= delay <= 1.2  # 1.0 ± 20%
+
+    def test_is_retryable_429(self):
+        from agents.embedding.gemini_provider import _is_retryable
+        from agents.embedding.exceptions import APIError
+        exc = APIError(detail="HTTP 429 rate limit exceeded")
+        assert _is_retryable(exc) is True
+
+    def test_is_retryable_503(self):
+        from agents.embedding.gemini_provider import _is_retryable
+        from agents.embedding.exceptions import APIError
+        exc = APIError(detail="503 service overload")
+        assert _is_retryable(exc) is True
+
+    def test_not_retryable_401(self):
+        from agents.embedding.gemini_provider import _is_retryable
+        from agents.embedding.exceptions import APIError
+        exc = APIError(detail="401 unauthorized invalid api key")
+        assert _is_retryable(exc) is False
+
+    def test_not_retryable_403(self):
+        from agents.embedding.gemini_provider import _is_retryable
+        from agents.embedding.exceptions import APIError
+        exc = APIError(detail="403 forbidden")
+        assert _is_retryable(exc) is False
+

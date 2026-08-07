@@ -33,6 +33,16 @@ class EmptyTextError(EmbeddingError):
         self.status_code = 400
 
 
+class TextTooLongError(EmbeddingError):
+    """Raised when the input text exceeds the configured maximum length."""
+
+    def __init__(self, length: int, max_length: int) -> None:
+        super().__init__(
+            detail=f"Input text too long: {length} chars (max {max_length})."
+        )
+        self.status_code = 400
+
+
 class APIError(EmbeddingError):
     """
     Raised when the Gemini Embedding API call fails.

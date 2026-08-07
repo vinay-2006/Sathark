@@ -8,6 +8,7 @@ from agents.embedding.exceptions import (
     EmbeddingError,
     EmptyTextError,
     InvalidResponseError,
+    TextTooLongError,
     TimeoutError,
 )
 from agents.embedding.gemini_provider import GeminiProvider
@@ -15,6 +16,7 @@ from agents.embedding.provider import EmbeddingProvider
 from agents.embedding.schemas import (
     GEMINI_EMBEDDING_DIMENSION,
     EmbeddingInput,
+    EmbeddingMetadata,
     EmbeddingResult,
 )
 
@@ -25,6 +27,7 @@ __all__ = [
     # Schemas
     "EmbeddingInput",
     "EmbeddingResult",
+    "EmbeddingMetadata",
     "GEMINI_EMBEDDING_DIMENSION",
     # Exceptions
     "EmbeddingError",
@@ -33,4 +36,5 @@ __all__ = [
     "InvalidResponseError",
     "DatabaseError",
     "EmptyTextError",
+    "TextTooLongError",
 ]
