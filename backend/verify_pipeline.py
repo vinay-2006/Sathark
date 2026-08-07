@@ -46,7 +46,7 @@ def record(section: str, test_id: int, label: str, status: str, detail: str = ""
     results.append(entry)
     section_data.setdefault(section, []).append(entry)
     icon = {"PASS": "✓", "FAIL": "✗", "SKIP": "~", "WARN": "⚠"}.get(status, "?")
-    print(f"  [{icon}] T{test_id:02d} {label}: {detail[:100]}")
+    print(f"  [{icon}] T{test_id:02d} {label}")
 
 
 # ═══════════════════════════════════════════════════════════════════════
