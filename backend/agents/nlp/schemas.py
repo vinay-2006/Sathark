@@ -3,7 +3,7 @@
 # =============================================================================
 # Enforces every validation rule from triage_validation_rules.md:
 #
-#   severity   — Literal["Low", "Medium", "High"]
+#   severity   — Literal["Low", "Medium", "High", "Critical"]
 #   entities   — list[str], unique, max 10, each 1-200 chars
 #   landmarks  — list[str], unique, max 10, each 1-200 chars
 #   keywords   — list[str], unique, max 10, each 1-50 chars, lowercase
@@ -42,9 +42,9 @@ class TriageOutput(BaseModel):
     Matches the JSON schema in docs/triage_json_schema.md.
     """
 
-    severity: Literal["Low", "Medium", "High"] = Field(
+    severity: Literal["Low", "Medium", "High", "Critical"] = Field(
         ...,
-        description="Severity level: Low | Medium | High.",
+        description="Severity level: Low | Medium | High | Critical.",
     )
     entities: list[str] = Field(
         ...,

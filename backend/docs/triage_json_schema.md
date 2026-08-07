@@ -17,7 +17,7 @@
   "properties": {
     "severity": {
       "type": "string",
-      "enum": ["Low", "Medium", "High"],
+      "enum": ["Low", "Medium", "High", "Critical"],
       "description": "Urgency and public safety risk level. Case-sensitive."
     },
     "entities": {
@@ -71,7 +71,7 @@
 
 | Field | Type | Required | Default | Constraints |
 |-------|------|----------|---------|-------------|
-| `severity` | `string` | ✅ | — | Exactly `"Low"`, `"Medium"`, or `"High"` |
+| `severity` | `string` | ✅ | — | Exactly `"Low"`, `"Medium"`, `"High"`, or `"Critical"` |
 | `entities` | `string[]` | ✅ | — | Unique, max 10 items, each 1-200 chars |
 | `landmarks` | `string[]` | ✅ | — | Unique, max 10 items, each 1-200 chars |
 | `keywords` | `string[]` | ✅ | — | Unique, max 10 items, each 1-50 chars, lowercase, no sentences |
@@ -86,8 +86,9 @@
 | `"Low"` | Minor inconvenience, no safety risk |
 | `"Medium"` | Moderate disruption, potential safety concern |
 | `"High"` | Immediate danger, accidents reported, critical failure |
+| `"Critical"` | Active mass-casualty event — gas explosion, bridge collapse, building collapse, transformer fire |
 
-Only these three values are accepted. Case-sensitive. No `"Critical"`, no `"None"`, no `"Urgent"`.
+Only these four values are accepted. Case-sensitive. No `"None"`, no `"Urgent"`.
 
 ---
 

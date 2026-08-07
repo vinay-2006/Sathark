@@ -31,9 +31,9 @@ The triage API performs validation at two stages:
 |------|-------|
 | Required | ✅ Yes |
 | Type | `string` |
-| Allowed values | `"Low"`, `"Medium"`, `"High"` |
+| Allowed values | `"Low"`, `"Medium"`, `"High"`, `"Critical"` |
 | Case sensitive | ✅ Yes — `"high"` is rejected |
-| Reject if | Missing, null, not one of the three allowed values |
+| Reject if | Missing, null, not one of the four allowed values |
 | HTTP code on failure | `422` |
 
 ### entities
@@ -111,6 +111,33 @@ The triage API performs validation at two stages:
 - Must mention the problem and the location (if given)
 - No opinions, emotions, or recommendations
 - No meta-framing ("The citizen reports...")
+
+---
+
+## Inference Parameters
+
+| Parameter | Value | Rationale |
+|-----------|-------|----------|
+| `model` | `llama-3.1-8b-instant` | PRD-specified |
+| `temperature` | `0` | Deterministic — same complaint always produces same severity/keywords/summary |
+| `max_tokens` | `512` | Sufficient for all 5 fields |
+| `response_format` | `json_object` | Forces model to return valid JSON |
+
+---
+
+## Retry Logic
+
+If the LLM returns malformed JSON, the agent attempts recovery before raising an error:
+
+```
+1. Try json.loads(raw_response)
+2. If fails → strip markdown fences (```json ... ```) → try parse again
+3. If still fails → send corrective prompt to Groq: "Return ONLY valid JSON..."
+4. Try parse again → strip fences → try parse again
+5. If all attempts fail → raise JSONParseError → HTTP 500
+```
+
+This handles the common LLM failure mode of wrapping JSON in markdown fences or prepending prose like "Sure! Here is the JSON:".
 
 ---
 

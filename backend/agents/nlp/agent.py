@@ -145,17 +145,55 @@ class NLPAgent(BaseAgent):
             chars=len(raw_response),
         )
 
-        # --- Step 4: Parse JSON ---
-        try:
-            parsed = json.loads(raw_response)
-        except (json.JSONDecodeError, TypeError) as exc:
-            logger.error(
-                "[{agent}] JSON parse failed: {err}\nRaw: {raw}",
+        # --- Step 4: Parse JSON (with retry) ---
+        parsed = self._try_parse_json(raw_response)
+
+        if parsed is None:
+            # Retry: strip markdown fences and try again
+            stripped = self._strip_markdown_fences(raw_response)
+            if stripped != raw_response:
+                logger.warning(
+                    "[{agent}] First parse failed — retrying after stripping markdown fences",
+                    agent=self.name,
+                )
+                parsed = self._try_parse_json(stripped)
+
+        if parsed is None:
+            # Retry: call Groq once more with a corrective prompt
+            logger.warning(
+                "[{agent}] JSON parse failed — retrying with corrective prompt",
                 agent=self.name,
-                err=str(exc),
+            )
+            corrective_message = (
+                "Your previous response was not valid JSON. "
+                "Return ONLY a valid JSON object with these exact fields: "
+                "severity, entities, landmarks, keywords, summary. "
+                "No markdown, no explanation.\n\n"
+                f"Category: {triage_input.category}\n\n"
+                f"Complaint:\n{triage_input.description}"
+            )
+            retry_response = await self._provider.infer(
+                system_prompt=system_prompt,
+                user_message=corrective_message,
+            )
+            logger.debug(
+                "[{agent}] Retry response — chars={chars}",
+                agent=self.name,
+                chars=len(retry_response),
+            )
+            parsed = self._try_parse_json(retry_response)
+            if parsed is None:
+                parsed = self._try_parse_json(
+                    self._strip_markdown_fences(retry_response)
+                )
+
+        if parsed is None:
+            logger.error(
+                "[{agent}] JSON parse failed after retry\nRaw: {raw}",
+                agent=self.name,
                 raw=raw_response[:300],
             )
-            raise JSONParseError(raw_response=raw_response) from exc
+            raise JSONParseError(raw_response=raw_response)
 
         # --- Step 5: Validate against schema ---
         try:
@@ -182,6 +220,42 @@ class NLPAgent(BaseAgent):
         )
 
         return result
+
+    # -----------------------------------------------------------------------
+    # Private helpers
+    # -----------------------------------------------------------------------
+    @staticmethod
+    def _try_parse_json(text: str) -> dict | None:
+        """Attempt to parse JSON, returning None on failure instead of raising."""
+        try:
+            result = json.loads(text)
+            if isinstance(result, dict):
+                return result
+            return None
+        except (json.JSONDecodeError, TypeError):
+            return None
+
+    @staticmethod
+    def _strip_markdown_fences(text: str) -> str:
+        """
+        Strip markdown code fences from LLM output.
+
+        Handles cases like:
+            ```json\n{...}\n```
+            ```\n{...}\n```
+            Sure! Here is the JSON:\n```json\n{...}\n```
+        """
+        import re
+        # Try to extract content between ```json ... ``` or ``` ... ```
+        match = re.search(r"```(?:json)?\s*\n?(.*?)\n?\s*```", text, re.DOTALL)
+        if match:
+            return match.group(1).strip()
+        # If no fences found, try to find the first { ... } block
+        brace_start = text.find("{")
+        brace_end = text.rfind("}")
+        if brace_start != -1 and brace_end > brace_start:
+            return text[brace_start : brace_end + 1]
+        return text
 
     # -----------------------------------------------------------------------
     # Health check

@@ -37,18 +37,20 @@ Do **NOT** include markdown fences, explanations, preamble, or any text outside 
 
 Assess the urgency and public safety risk of the complaint.
 
-| Value    | Criteria |
-|----------|----------|
-| **Low**    | Minor inconvenience. No safety risk. No one is harmed or in danger. Cosmetic issues. Can wait days or weeks. |
-| **Medium** | Moderate disruption. Potential safety concern if left unattended. Affects daily routines. Needs attention within days. |
-| **High**   | Immediate danger to life, limb, or property. Accidents reported or imminent. Critical infrastructure failure. Requires same-day action. |
+| Value        | Criteria |
+|--------------|----------|
+| **Low**      | Minor inconvenience. No safety risk. No one is harmed or in danger. Cosmetic issues. Can wait days or weeks. |
+| **Medium**   | Moderate disruption. Potential safety concern if left unattended. Affects daily routines. Needs attention within days. |
+| **High**     | Immediate danger to life, limb, or property. Accidents reported or imminent. Critical infrastructure failure. Requires same-day action. |
+| **Critical** | Mass-casualty risk or active disaster. Gas explosion, bridge collapse, transformer explosion, dam breach, building collapse, active fire with people trapped. Requires immediate emergency response. |
 
 **Rules:**
+- If the complaint describes an **active mass-casualty event** (gas explosion, building collapse, transformer fire, bridge failure, dam breach): severity **must** be `"Critical"`.
 - If the complaint mentions accidents, injuries, deaths, electrocution, fire, collapse, flooding of homes, or blocked emergency routes: severity **must** be `"High"`.
 - If the complaint mentions potential hazards (exposed wires, open manholes, waterlogging) but no incident has occurred yet: severity **should** be `"High"`.
 - If the complaint is about inconvenience (broken bench, minor litter, cosmetic damage): severity **should** be `"Low"`.
 - The category informs severity: Flood, Fire, Disaster, Public Safety, and Electricity categories carry inherently higher baseline risk.
-- Output exactly `"Low"`, `"Medium"`, or `"High"`. No other value is accepted.
+- Output exactly `"Low"`, `"Medium"`, `"High"`, or `"Critical"`. No other value is accepted.
 
 ### 2. entities (required, array of strings)
 
@@ -174,9 +176,10 @@ Complaint: Electric pole near my house is sparking badly. Children play in this 
 
 1. Always return **exactly** these five fields. No extra fields.
 2. Always return **valid JSON**. No trailing commas, no comments.
-3. `severity` must be exactly one of: `"Low"`, `"Medium"`, `"High"`. Case-sensitive.
+3. `severity` must be exactly one of: `"Low"`, `"Medium"`, `"High"`, `"Critical"`. Case-sensitive.
 4. `entities`, `landmarks`, `keywords` must be arrays of strings. Empty arrays are valid.
 5. `summary` must be a non-empty string between 10 and 180 characters.
 6. All keywords must be lowercase.
 7. No duplicate entries within any array.
 8. When in doubt about severity, err on the side of **higher** severity — public safety first.
+9. Reserve `"Critical"` only for active mass-casualty events — do not use it for potential hazards alone.
