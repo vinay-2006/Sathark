@@ -1,0 +1,82 @@
+[
+  {
+    "file": "ఉదయం_01",
+    "transcript": "Ударяем.",
+    "language": "Russian",
+    "translation": "What do they have?",
+    "confidence": 0.828,
+    "status": "OK"
+  },
+  {
+    "file": "కలుద్దాం_22",
+    "transcript": "قالوا الدام",
+    "language": "Arabic",
+    "translation": "Kalu Dham",
+    "confidence": 0.828,
+    "status": "OK"
+  },
+  {
+    "file": "కుటుంబం_32",
+    "transcript": "Kutumbang",
+    "language": "Indonesian",
+    "translation": "Good morning.",
+    "confidence": 0.828,
+    "status": "OK"
+  },
+  {
+    "file": "క్షమించండి_61",
+    "transcript": "శమించండి",
+    "language": "Telugu",
+    "translation": "Please forgive me.",
+    "confidence": 0.828,
+    "status": "OK"
+  },
+  {
+    "file": "తప్పులు_95",
+    "transcript": "तप्पुलू",
+    "language": "Hindi",
+    "translation": "Tappulu",
+    "confidence": 0.828,
+    "status": "OK"
+  },
+  {
+    "file": "నమస్కారం_129",
+    "transcript": "नमस्कारो",
+    "language": "Hindi",
+    "translation": "Namaskaram!",
+    "confidence": 0.828,
+    "status": "OK"
+  },
+  {
+    "file": "నిద్ర_155",
+    "transcript": "ندراء",
+    "language": "Arabic",
+    "translation": "Nidra",
+    "confidence": 0.828,
+    "status": "OK"
+  },
+  {
+    "file": "పనులు_176",
+    "transcript": "Panolu",
+    "language": "Indonesian",
+    "translation": "But, no, no.",
+    "confidence": 0.828,
+    "status": "OK"
+  },
+  {
+    "file": "బాగున్నారా_194",
+    "transcript": "బాగున్ నారా",
+    "language": "Telugu",
+    "translation": "Bagun Nara",
+    "confidence": 0.828,
+    "status": "OK"
+  },
+  {
+    "file": "రాత్రి_205",
+    "transcript": "راتری",
+    "language": "Urdu",
+    "translation": "Raatri",
+    "confidence": 0.828,
+    "status": "OK"
+  }
+]

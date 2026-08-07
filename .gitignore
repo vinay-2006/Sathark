@@ -1,0 +1,55 @@
+# =============================================================================
+# SATHARK — .gitignore
+# =============================================================================
+
+# --- Environment ---
+.env
+.env.local
+.env.production
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+
+# --- Node / Frontend ---
+node_modules/
+.next/
+.output/
+.vinxi/
+.nitro/
+bun.lockb
+
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Testing ---
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+
+# --- Uploads & generated ---
+uploads/
+models/cv/*.pt
+datasets/
+mutagent/traces/
+
+# --- OS ---
+*.log
+*.tmp
