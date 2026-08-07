@@ -1,34 +1,52 @@
 # =============================================================================
-# agents.duplicate.agent — Duplicate Detection Agent
+# agents.duplicate.agent — Duplicate Detection Agent (Pipeline Stage 3)
 # =============================================================================
-# Responsibility:
-#   Compare the incoming complaint against existing complaints to detect
-#   semantic duplicates using embedding-based similarity.
+# Wraps DuplicateService for the pipeline orchestrator interface.
 #
-# TODO:
-#   - Integrate BGE-M3 or similar multilingual embedding model.
-#   - Build / maintain a vector index (FAISS, pgvector, or Qdrant).
-#   - Compute cosine similarity against stored embeddings.
-#   - Return similarity score and reference to the original complaint
-#     when a duplicate is detected above a configurable threshold.
-#   - Handle threshold configuration via settings.
+# This agent is called by PipelineService.process() with a payload dict.
+# It adapts the dict-based pipeline interface to the typed DuplicateService.
 # =============================================================================
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import TYPE_CHECKING, Any, Dict
 
 from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from agents.base import BaseAgent
+from agents.duplicate.repository import DuplicateRepository
+from agents.duplicate.schemas import DuplicateCheckRequest
+from agents.duplicate.service import DuplicateService
+
+if TYPE_CHECKING:
+    from services.embedding_service import EmbeddingService
 
 
 class DuplicateAgent(BaseAgent):
     """
     Pipeline Stage 3 — Duplicate Detection.
 
-    Identifies semantically similar complaints already in the system.
+    Determines whether an incoming complaint matches an existing open incident
+    based on:
+        1. Same category
+        2. Location within 50m radius (Haversine)
+        3. Cosine similarity ≥ configured threshold (0.85)
+
+    Dependencies:
+        - EmbeddingService (generates complaint embedding)
+        - DuplicateRepository (queries incidents table via pgvector)
     """
+
+    def __init__(
+        self,
+        embedding_service: EmbeddingService,
+        session: AsyncSession,
+    ) -> None:
+        self._service = DuplicateService(
+            embedding_service=embedding_service,
+            repository=DuplicateRepository(session=session),
+        )
 
     @property
     def name(self) -> str:
@@ -36,21 +54,43 @@ class DuplicateAgent(BaseAgent):
 
     async def process(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Check the complaint for duplicates against the existing corpus.
-
-        TODO: Implement embedding + similarity search.
+        Check the complaint for duplicates against existing incidents.
 
         Expected payload keys:
-            - complaint_id   (UUID)
-            - transcription  (str)
-            - entities       (list[dict])  — from NLPAgent
+            - description   (str)   — Complaint text
+            - category      (str)   — Complaint category
+            - latitude      (float) — WGS-84 latitude
+            - longitude     (float) — WGS-84 longitude
 
-        Returns:
+        Returns::
+
             {
-                "is_duplicate": bool,
-                "similarity_score": float,       # 0.0 – 1.0
-                "duplicate_of": Optional[UUID],  # original complaint id
+                "incident_exists": bool,
+                "incident_id": str | None,
+                "similarity": float | None,
+                "distance_meters": float | None,
             }
         """
-        logger.info("[{}] Processing complaint={}", self.name, payload.get("complaint_id"))
-        raise NotImplementedError(f"{self.name}.process is not yet implemented.")
+        logger.info(
+            "[{name}] Processing — category='{cat}'",
+            name=self.name,
+            cat=payload.get("category", "?"),
+        )
+
+        request = DuplicateCheckRequest(
+            description=payload["description"],
+            category=payload["category"],
+            latitude=payload["latitude"],
+            longitude=payload["longitude"],
+        )
+
+        response = await self._service.check(request)
+
+        return response.model_dump()
+
+    async def health_check(self) -> bool:
+        """Check that the underlying embedding service is reachable."""
+        try:
+            return await self._service._embedding_service._provider.health_check()
+        except Exception:
+            return False

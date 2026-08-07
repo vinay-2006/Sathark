@@ -7,7 +7,7 @@
 
 from fastapi import APIRouter
 
-from api.endpoints import complaints, health, pipeline, speech, triage
+from api.endpoints import complaints, duplicate, health, pipeline, speech, triage
 
 api_router = APIRouter()
 
@@ -43,4 +43,11 @@ api_router.include_router(
     triage.router,
     prefix="/triage",
     tags=["Triage"],
+)
+
+# -- Duplicate Detection ---------------------------------------------------
+api_router.include_router(
+    duplicate.router,
+    prefix="/duplicate",
+    tags=["Duplicate Detection"],
 )
