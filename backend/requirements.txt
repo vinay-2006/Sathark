@@ -36,7 +36,7 @@ python-multipart==0.0.12
 groq>=1.0                    # Groq API SDK (Whisper + Llama)
 
 # --- Embedding (Gemini) ---
-google-generativeai>=0.8.0   # gemini-embedding-001 via Google GenAI SDK
+google-genai>=2.0.0          # gemini-embedding-001 via Google GenAI SDK (new)
 pgvector>=0.3.0              # pgvector SQLAlchemy integration
 
 # --- Testing ---
