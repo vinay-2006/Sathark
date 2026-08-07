@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     groq_max_retries: int = 2
     gemini_api_key: str = ""
 
+    # -- Embedding Model (BGE-M3) --------------------------------------------
+    embedding_model_name: str = "BAAI/bge-m3"
+    embedding_model_cache_dir: str = ""     # optional local path; empty = HuggingFace default
+    embedding_batch_size: int = 1           # complaints are embedded one at a time
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"

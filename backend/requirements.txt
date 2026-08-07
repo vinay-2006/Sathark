@@ -35,6 +35,10 @@ python-multipart==0.0.12
 # --- AI / ML Cloud APIs ---
 groq>=1.0                    # Groq API SDK (Whisper + Llama)
 
+# --- Embedding (BGE-M3) ---
+sentence-transformers>=3.0   # BAAI/bge-m3 via HuggingFace
+pgvector>=0.3.0              # pgvector SQLAlchemy integration
+
 # --- Testing ---
 pytest==8.3.3
 pytest-asyncio==0.24.0
