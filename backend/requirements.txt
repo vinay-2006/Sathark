@@ -35,8 +35,8 @@ python-multipart==0.0.12
 # --- AI / ML Cloud APIs ---
 groq>=1.0                    # Groq API SDK (Whisper + Llama)
 
-# --- Embedding (BGE-M3) ---
-sentence-transformers>=3.0   # BAAI/bge-m3 via HuggingFace
+# --- Embedding (Gemini) ---
+google-generativeai>=0.8.0   # gemini-embedding-001 via Google GenAI SDK
 pgvector>=0.3.0              # pgvector SQLAlchemy integration
 
 # --- Testing ---

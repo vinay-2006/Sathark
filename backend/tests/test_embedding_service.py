@@ -1,43 +1,43 @@
 # =============================================================================
-# tests.test_embedding_service — Unit tests for EmbeddingService
+# tests.test_embedding_service — Unit tests for Gemini EmbeddingService
 # =============================================================================
 # All tests use:
-#   - MockEmbeddingProvider  — zero ML dependencies
+#   - MockEmbeddingProvider  — zero network/API dependencies
 #   - MockAsyncSession       — zero database dependencies
 #
-# Test coverage:
-#   - Happy path (embed + persist)
-#   - Empty text rejection
-#   - Model load failure
-#   - Inference failure
-#   - DB persist failure
-#   - Provider singleton behaviour
-#   - EmbeddingResult schema correctness
-#   - BGEProvider dimension property
-#   - _try_parse / fence stripping helpers (provider decoupling)
+# Test groups:
+#   TestHappyPath            — full embed + persist flow
+#   TestEmptyText            — input validation
+#   TestAPIFailure           — Gemini API error
+#   TestTimeoutFailure       — Gemini request timeout
+#   TestInvalidResponse      — malformed API response
+#   TestDatabaseFailure      — PostgreSQL commit failure + rollback
+#   TestEmbeddingProvider    — ABC contract
+#   TestGeminiProvider       — unit tests for GeminiProvider response parsing
+#   TestSchemas              — Pydantic schema validation
 # =============================================================================
 
 from __future__ import annotations
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
 
 from agents.embedding.exceptions import (
+    APIError,
     DatabaseError,
     EmptyTextError,
-    InferenceError,
-    ModelLoadError,
+    InvalidResponseError,
+    TimeoutError,
 )
 from agents.embedding.provider import EmbeddingProvider
-from agents.embedding.schemas import EmbeddingInput, EmbeddingResult
+from agents.embedding.schemas import EmbeddingInput, EmbeddingResult, GEMINI_EMBEDDING_DIMENSION
 from services.embedding_service import EmbeddingService
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 SAMPLE_TEXT = "Large pothole near CBIT Main Gate causing bike accidents."
-MOCK_VECTOR = [0.01 * i for i in range(1024)]   # 1024-dim fake vector
 MOCK_UUID = "550e8400-e29b-41d4-a716-446655440000"
+MOCK_VECTOR = [0.001 * i for i in range(GEMINI_EMBEDDING_DIMENSION)]  # 3072 floats
 
 
 # ---------------------------------------------------------------------------
@@ -45,32 +45,41 @@ MOCK_UUID = "550e8400-e29b-41d4-a716-446655440000"
 # ---------------------------------------------------------------------------
 class MockEmbeddingProvider(EmbeddingProvider):
     """
-    Controllable mock that never loads a real model.
+    Controllable mock — never calls Gemini API.
+
+    Failure modes:
+        api_failure      → raises APIError
+        timeout_failure  → raises TimeoutError
+        invalid_response → raises InvalidResponseError
     """
 
     def __init__(
         self,
         vector: list[float] | None = None,
-        should_fail_load: bool = False,
-        should_fail_inference: bool = False,
+        api_failure: bool = False,
+        timeout_failure: bool = False,
+        invalid_response: bool = False,
     ) -> None:
         self._vector = vector or MOCK_VECTOR
-        self._should_fail_load = should_fail_load
-        self._should_fail_inference = should_fail_inference
+        self._api_failure = api_failure
+        self._timeout_failure = timeout_failure
+        self._invalid_response = invalid_response
 
     @property
     def dimension(self) -> int:
-        return 1024
+        return GEMINI_EMBEDDING_DIMENSION
 
     @property
     def model_name(self) -> str:
-        return "mock-bge-m3"
+        return "gemini-embedding-001"
 
     async def encode(self, text: str) -> list[float]:
-        if self._should_fail_load:
-            raise ModelLoadError(model_name="mock", reason="intentional test failure")
-        if self._should_fail_inference:
-            raise InferenceError(detail="intentional test failure")
+        if self._api_failure:
+            raise APIError(detail="intentional API failure")
+        if self._timeout_failure:
+            raise TimeoutError(timeout_s=30.0)
+        if self._invalid_response:
+            raise InvalidResponseError(detail="Response missing 'embedding' field.")
         return self._vector
 
 
@@ -78,9 +87,7 @@ class MockEmbeddingProvider(EmbeddingProvider):
 # Mock async session
 # ---------------------------------------------------------------------------
 class MockAsyncSession:
-    """
-    Minimal async session mock that tracks add/commit/rollback/refresh calls.
-    """
+    """Minimal async session mock."""
 
     def __init__(self, should_fail_commit: bool = False) -> None:
         self._should_fail_commit = should_fail_commit
@@ -90,7 +97,6 @@ class MockAsyncSession:
         self.refreshed: list = []
 
     def add(self, obj) -> None:
-        # Assign a fake ID so refresh can succeed
         obj.id = MOCK_UUID
         self.added.append(obj)
 
@@ -108,22 +114,23 @@ class MockAsyncSession:
 
 
 # ---------------------------------------------------------------------------
-# Fixtures
+# Fixture factory
 # ---------------------------------------------------------------------------
 def _make_service(
     vector: list[float] | None = None,
-    should_fail_load: bool = False,
-    should_fail_inference: bool = False,
-    should_fail_db: bool = False,
+    api_failure: bool = False,
+    timeout_failure: bool = False,
+    invalid_response: bool = False,
+    db_failure: bool = False,
 ) -> tuple[EmbeddingService, MockAsyncSession]:
     provider = MockEmbeddingProvider(
         vector=vector,
-        should_fail_load=should_fail_load,
-        should_fail_inference=should_fail_inference,
+        api_failure=api_failure,
+        timeout_failure=timeout_failure,
+        invalid_response=invalid_response,
     )
-    session = MockAsyncSession(should_fail_commit=should_fail_db)
-    service = EmbeddingService(provider=provider, session=session)
-    return service, session
+    session = MockAsyncSession(should_fail_commit=db_failure)
+    return EmbeddingService(provider=provider, session=session), session
 
 
 # ===========================================================================
@@ -132,30 +139,32 @@ def _make_service(
 class TestHappyPath:
 
     @pytest.mark.asyncio
-    async def test_returns_embedding_result(self):
+    async def test_returns_embedding_result_instance(self):
         service, _ = _make_service()
-        payload = EmbeddingInput(text=SAMPLE_TEXT)
-
-        result = await service.embed(payload)
-
+        result = await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
         assert isinstance(result, EmbeddingResult)
 
     @pytest.mark.asyncio
-    async def test_embedding_id_is_string(self):
+    async def test_embedding_id_non_empty_string(self):
         service, _ = _make_service()
         result = await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
         assert isinstance(result.embedding_id, str)
         assert len(result.embedding_id) > 0
 
     @pytest.mark.asyncio
+    async def test_dimension_is_3072(self):
+        service, _ = _make_service()
+        result = await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
+        assert result.dimension == GEMINI_EMBEDDING_DIMENSION
+
+    @pytest.mark.asyncio
     async def test_dimension_matches_vector_length(self):
         service, _ = _make_service()
         result = await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
         assert result.dimension == len(result.embedding)
-        assert result.dimension == 1024
 
     @pytest.mark.asyncio
-    async def test_embedding_vector_is_float_list(self):
+    async def test_embedding_is_list_of_floats(self):
         service, _ = _make_service()
         result = await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
         assert isinstance(result.embedding, list)
@@ -168,32 +177,35 @@ class TestHappyPath:
         assert session.committed is True
 
     @pytest.mark.asyncio
-    async def test_record_added_to_session(self):
+    async def test_one_record_added(self):
         service, session = _make_service()
         await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
         assert len(session.added) == 1
 
     @pytest.mark.asyncio
-    async def test_complaint_id_stored_on_record(self):
+    async def test_complaint_id_on_record(self):
         service, session = _make_service()
-        cid = "abc-123"
+        cid = "cid-abc-123"
         await service.embed(EmbeddingInput(text=SAMPLE_TEXT, complaint_id=cid))
-        record = session.added[0]
-        assert record.complaint_id == cid
+        assert session.added[0].complaint_id == cid
 
     @pytest.mark.asyncio
-    async def test_source_text_stored_on_record(self):
+    async def test_no_complaint_id_stores_none(self):
         service, session = _make_service()
         await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
-        record = session.added[0]
-        assert record.source_text == SAMPLE_TEXT
+        assert session.added[0].complaint_id is None
 
     @pytest.mark.asyncio
-    async def test_model_name_stored_on_record(self):
+    async def test_source_text_on_record(self):
         service, session = _make_service()
         await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
-        record = session.added[0]
-        assert record.model_name == "mock-bge-m3"
+        assert session.added[0].source_text == SAMPLE_TEXT
+
+    @pytest.mark.asyncio
+    async def test_model_name_on_record(self):
+        service, session = _make_service()
+        await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
+        assert session.added[0].model_name == "gemini-embedding-001"
 
 
 # ===========================================================================
@@ -202,73 +214,120 @@ class TestHappyPath:
 class TestEmptyText:
 
     @pytest.mark.asyncio
-    async def test_empty_string_raises(self):
+    async def test_whitespace_only_raises_empty_text_error(self):
         service, _ = _make_service()
         with pytest.raises(EmptyTextError):
-            await service.embed(EmbeddingInput(text=" "))
+            await service.embed(EmbeddingInput(text="   "))
 
     @pytest.mark.asyncio
-    async def test_whitespace_only_raises(self):
+    async def test_newline_tab_raises_empty_text_error(self):
         service, _ = _make_service()
         with pytest.raises(EmptyTextError):
-            await service.embed(EmbeddingInput(text="\n\t  "))
+            await service.embed(EmbeddingInput(text="\n\t"))
 
-    def test_pydantic_rejects_empty_string(self):
-        """EmbeddingInput itself rejects empty text via min_length=1."""
+    @pytest.mark.asyncio
+    async def test_empty_string_rejected_by_pydantic(self):
         from pydantic import ValidationError
         with pytest.raises(ValidationError):
             EmbeddingInput(text="")
 
-
-# ===========================================================================
-# MODEL LOAD FAILURE
-# ===========================================================================
-class TestModelLoadFailure:
-
     @pytest.mark.asyncio
-    async def test_model_load_failure_raises_model_load_error(self):
-        service, session = _make_service(should_fail_load=True)
-        with pytest.raises(ModelLoadError):
-            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
-
-    @pytest.mark.asyncio
-    async def test_model_load_failure_does_not_commit(self):
-        service, session = _make_service(should_fail_load=True)
+    async def test_no_db_interaction_on_empty_text(self):
+        service, session = _make_service()
         try:
-            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
-        except ModelLoadError:
-            pass
-        assert session.committed is False
-
-
-# ===========================================================================
-# INFERENCE FAILURE
-# ===========================================================================
-class TestInferenceFailure:
-
-    @pytest.mark.asyncio
-    async def test_inference_failure_raises_inference_error(self):
-        service, _ = _make_service(should_fail_inference=True)
-        with pytest.raises(InferenceError):
-            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
-
-    @pytest.mark.asyncio
-    async def test_inference_failure_does_not_commit(self):
-        service, session = _make_service(should_fail_inference=True)
-        try:
-            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
-        except InferenceError:
-            pass
-        assert session.committed is False
-
-    @pytest.mark.asyncio
-    async def test_inference_failure_does_not_persist(self):
-        service, session = _make_service(should_fail_inference=True)
-        try:
-            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
-        except InferenceError:
+            await service.embed(EmbeddingInput(text="  "))
+        except EmptyTextError:
             pass
         assert len(session.added) == 0
+        assert session.committed is False
+
+
+# ===========================================================================
+# API FAILURE
+# ===========================================================================
+class TestAPIFailure:
+
+    @pytest.mark.asyncio
+    async def test_api_failure_raises_api_error(self):
+        service, _ = _make_service(api_failure=True)
+        with pytest.raises(APIError):
+            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
+
+    @pytest.mark.asyncio
+    async def test_api_failure_does_not_commit(self):
+        service, session = _make_service(api_failure=True)
+        try:
+            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
+        except APIError:
+            pass
+        assert session.committed is False
+
+    @pytest.mark.asyncio
+    async def test_api_failure_does_not_persist(self):
+        service, session = _make_service(api_failure=True)
+        try:
+            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
+        except APIError:
+            pass
+        assert len(session.added) == 0
+
+    def test_api_error_status_code(self):
+        err = APIError(detail="quota exceeded")
+        assert err.status_code == 502
+
+
+# ===========================================================================
+# TIMEOUT FAILURE
+# ===========================================================================
+class TestTimeoutFailure:
+
+    @pytest.mark.asyncio
+    async def test_timeout_raises_timeout_error(self):
+        service, _ = _make_service(timeout_failure=True)
+        with pytest.raises(TimeoutError):
+            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
+
+    @pytest.mark.asyncio
+    async def test_timeout_does_not_commit(self):
+        service, session = _make_service(timeout_failure=True)
+        try:
+            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
+        except TimeoutError:
+            pass
+        assert session.committed is False
+
+    def test_timeout_error_status_code(self):
+        err = TimeoutError(timeout_s=30.0)
+        assert err.status_code == 504
+
+    def test_timeout_error_message_includes_duration(self):
+        err = TimeoutError(timeout_s=15.0)
+        assert "15.0" in str(err)
+
+
+# ===========================================================================
+# INVALID RESPONSE
+# ===========================================================================
+class TestInvalidResponse:
+
+    @pytest.mark.asyncio
+    async def test_invalid_response_raises_error(self):
+        service, _ = _make_service(invalid_response=True)
+        with pytest.raises(InvalidResponseError):
+            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
+
+    @pytest.mark.asyncio
+    async def test_invalid_response_does_not_commit(self):
+        service, session = _make_service(invalid_response=True)
+        try:
+            await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
+        except InvalidResponseError:
+            pass
+        assert session.committed is False
+
+    def test_invalid_response_status_code(self):
+        err = InvalidResponseError(detail="missing embedding field")
+        assert err.status_code == 502
 
 
 # ===========================================================================
@@ -278,13 +337,13 @@ class TestDatabaseFailure:
 
     @pytest.mark.asyncio
     async def test_db_failure_raises_database_error(self):
-        service, _ = _make_service(should_fail_db=True)
+        service, _ = _make_service(db_failure=True)
         with pytest.raises(DatabaseError):
             await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
 
     @pytest.mark.asyncio
     async def test_db_failure_triggers_rollback(self):
-        service, session = _make_service(should_fail_db=True)
+        service, session = _make_service(db_failure=True)
         try:
             await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
         except DatabaseError:
@@ -292,15 +351,17 @@ class TestDatabaseFailure:
         assert session.rolled_back is True
 
     @pytest.mark.asyncio
-    async def test_db_failure_embedding_generated_before_persist(self):
-        """Ensure embedding was generated even if DB failed."""
-        service, session = _make_service(should_fail_db=True)
+    async def test_db_failure_not_committed(self):
+        service, session = _make_service(db_failure=True)
         try:
             await service.embed(EmbeddingInput(text=SAMPLE_TEXT))
         except DatabaseError:
             pass
-        # The record was added to the session before the commit failed
-        assert len(session.added) == 1
+        assert session.committed is False
+
+    def test_database_error_status_code(self):
+        err = DatabaseError(detail="connection refused")
+        assert err.status_code == 500
 
 
 # ===========================================================================
@@ -312,13 +373,13 @@ class TestEmbeddingProvider:
         with pytest.raises(TypeError):
             EmbeddingProvider()  # type: ignore[abstract]
 
-    def test_mock_provider_dimension(self):
+    def test_mock_provider_dimension_is_3072(self):
         p = MockEmbeddingProvider()
-        assert p.dimension == 1024
+        assert p.dimension == GEMINI_EMBEDDING_DIMENSION
 
     def test_mock_provider_model_name(self):
         p = MockEmbeddingProvider()
-        assert p.model_name == "mock-bge-m3"
+        assert p.model_name == "gemini-embedding-001"
 
     @pytest.mark.asyncio
     async def test_health_check_default_true(self):
@@ -327,30 +388,90 @@ class TestEmbeddingProvider:
 
 
 # ===========================================================================
+# GEMINI PROVIDER — response parsing (no network call)
+# ===========================================================================
+class TestGeminiProviderParsing:
+    """Unit-test GeminiProvider._parse_response() in isolation."""
+
+    def _make_provider(self) -> object:
+        """Return a GeminiProvider with a dummy key (no API calls made)."""
+        from agents.embedding.gemini_provider import GeminiProvider
+        return GeminiProvider(api_key="dummy-key-for-parsing-tests")
+
+    def test_parse_dict_response(self):
+        p = self._make_provider()
+        vector = [0.1] * GEMINI_EMBEDDING_DIMENSION
+        result = p._parse_response({"embedding": vector})
+        assert len(result) == GEMINI_EMBEDDING_DIMENSION
+        assert all(isinstance(v, float) for v in result)
+
+    def test_parse_attribute_response(self):
+        """Handles SDK object with .embedding attribute."""
+        p = self._make_provider()
+        vector = [0.2] * GEMINI_EMBEDDING_DIMENSION
+
+        class FakeResult:
+            embedding = vector
+
+        result = p._parse_response(FakeResult())
+        assert len(result) == GEMINI_EMBEDDING_DIMENSION
+
+    def test_missing_embedding_field_raises_invalid_response(self):
+        p = self._make_provider()
+        with pytest.raises(InvalidResponseError):
+            p._parse_response({"other_field": "data"})
+
+    def test_none_embedding_raises_invalid_response(self):
+        p = self._make_provider()
+        with pytest.raises(InvalidResponseError):
+            p._parse_response({"embedding": None})
+
+    def test_empty_list_embedding_raises_invalid_response(self):
+        p = self._make_provider()
+        with pytest.raises(InvalidResponseError):
+            p._parse_response({"embedding": []})
+
+    def test_unknown_type_raises_invalid_response(self):
+        p = self._make_provider()
+        with pytest.raises(InvalidResponseError):
+            p._parse_response("raw string response")
+
+    def test_coerces_ints_to_floats(self):
+        """Integer values in the embedding should be coerced to float."""
+        p = self._make_provider()
+        vector = list(range(GEMINI_EMBEDDING_DIMENSION))  # ints
+        result = p._parse_response({"embedding": vector})
+        assert all(isinstance(v, float) for v in result)
+
+
+# ===========================================================================
 # SCHEMA VALIDATION
 # ===========================================================================
 class TestSchemas:
 
-    def test_embedding_input_min_length(self):
+    def test_embedding_input_rejects_empty_string(self):
         from pydantic import ValidationError
         with pytest.raises(ValidationError):
             EmbeddingInput(text="")
 
-    def test_embedding_input_max_length(self):
+    def test_embedding_input_rejects_too_long(self):
         from pydantic import ValidationError
         with pytest.raises(ValidationError):
             EmbeddingInput(text="x" * 10_001)
 
-    def test_embedding_input_optional_complaint_id(self):
-        ei = EmbeddingInput(text="test text for complaint here")
+    def test_complaint_id_optional(self):
+        ei = EmbeddingInput(text="test complaint text here ok")
         assert ei.complaint_id is None
 
     def test_embedding_result_fields(self):
         r = EmbeddingResult(
-            embedding_id="abc-123",
-            dimension=1024,
+            embedding_id="abc-uuid",
+            dimension=GEMINI_EMBEDDING_DIMENSION,
             embedding=MOCK_VECTOR,
         )
-        assert r.embedding_id == "abc-123"
-        assert r.dimension == 1024
-        assert len(r.embedding) == 1024
+        assert r.embedding_id == "abc-uuid"
+        assert r.dimension == GEMINI_EMBEDDING_DIMENSION
+        assert len(r.embedding) == GEMINI_EMBEDDING_DIMENSION
+
+    def test_gemini_dimension_constant_is_3072(self):
+        assert GEMINI_EMBEDDING_DIMENSION == 3072

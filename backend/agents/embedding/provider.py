@@ -2,7 +2,8 @@
 # agents.embedding.provider — Abstract embedding provider interface
 # =============================================================================
 # Defines the contract any embedding backend must fulfil.
-# Concrete implementations: BGEProvider (bge_provider.py).
+# Concrete implementations:
+#   - GeminiProvider  — gemini-embedding-001 via google-genai SDK
 # =============================================================================
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ class EmbeddingProvider(ABC):
     and receives a float vector back.
 
     Concrete implementations:
-        - BGEProvider  — BAAI/bge-m3 via sentence-transformers
+        - GeminiProvider  — gemini-embedding-001 via Google GenAI SDK
     """
 
     @abstractmethod
@@ -33,8 +34,9 @@ class EmbeddingProvider(ABC):
             Embedding vector as a list of floats.
 
         Raises:
-            ModelLoadError:  If the model backend is unavailable.
-            InferenceError:  If inference fails.
+            APIError:             If the upstream embedding API call fails.
+            TimeoutError:         If the API request times out.
+            InvalidResponseError: If the API response cannot be parsed.
         """
         ...
 

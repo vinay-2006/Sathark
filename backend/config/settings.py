@@ -73,10 +73,9 @@ class Settings(BaseSettings):
     groq_max_retries: int = 2
     gemini_api_key: str = ""
 
-    # -- Embedding Model (BGE-M3) --------------------------------------------
-    embedding_model_name: str = "BAAI/bge-m3"
-    embedding_model_cache_dir: str = ""     # optional local path; empty = HuggingFace default
-    embedding_batch_size: int = 1           # complaints are embedded one at a time
+    # -- Embedding Model (Gemini) -------------------------------------------
+    embedding_model_name: str = "gemini-embedding-001"
+    embedding_api_timeout: float = 30.0  # seconds before TimeoutError
 
     @property
     def is_development(self) -> bool:

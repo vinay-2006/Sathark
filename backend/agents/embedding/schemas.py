@@ -1,16 +1,19 @@
 # =============================================================================
-# agents.embedding.schemas — Pydantic models for Embedding Agent I/O
+# agents.embedding.schemas — Pydantic models for Embedding Service I/O
+# =============================================================================
+# gemini-embedding-001 output dimension: 3072
 # =============================================================================
 
 from __future__ import annotations
 
-from uuid import UUID
-
 from pydantic import BaseModel, Field
+
+# Gemini embedding-001 output dimension
+GEMINI_EMBEDDING_DIMENSION = 3072
 
 
 class EmbeddingInput(BaseModel):
-    """Input to the EmbeddingService."""
+    """Request body for EmbeddingService.embed()."""
 
     text: str = Field(
         ...,
@@ -26,12 +29,12 @@ class EmbeddingInput(BaseModel):
 
 class EmbeddingResult(BaseModel):
     """
-    Result returned by EmbeddingService.embed().
+    Output of EmbeddingService.embed().
 
-    Matches the documented output contract:
+    Matches the documented contract:
     {
         "embedding_id": "...",
-        "dimension": 1024,
+        "dimension": 3072,
         "embedding": [...]
     }
     """
@@ -42,9 +45,9 @@ class EmbeddingResult(BaseModel):
     )
     dimension: int = Field(
         ...,
-        description="Dimensionality of the embedding vector (1024 for BGE-M3).",
+        description="Dimensionality of the vector (3072 for gemini-embedding-001).",
     )
     embedding: list[float] = Field(
         ...,
-        description="The embedding vector itself.",
+        description="The embedding vector.",
     )

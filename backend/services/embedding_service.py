@@ -3,8 +3,8 @@
 # =============================================================================
 # Responsibilities:
 #   1. Accept complaint text.
-#   2. Validate input.
-#   3. Generate embedding via EmbeddingProvider (BGE-M3).
+#   2. Validate input is non-empty.
+#   3. Generate embedding via GeminiProvider (gemini-embedding-001).
 #   4. Persist the embedding record to PostgreSQL (pgvector).
 #   5. Return embedding_id, dimension, and the vector.
 #
@@ -18,18 +18,18 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
 
 from loguru import logger
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agents.embedding.exceptions import (
+    APIError,
     DatabaseError,
-    EmptyTextError,
     EmbeddingError,
-    InferenceError,
-    ModelLoadError,
+    EmptyTextError,
+    InvalidResponseError,
+    TimeoutError,
 )
 from agents.embedding.provider import EmbeddingProvider
 from agents.embedding.schemas import EmbeddingInput, EmbeddingResult
@@ -40,8 +40,18 @@ class EmbeddingService:
     """
     Async service that generates and persists complaint embeddings.
 
-    Dependencies are injected via the constructor — the service is fully
-    unit-testable with mock providers and a mock session.
+    Dependencies are constructor-injected — the service is fully unit-testable
+    with a mock provider and a mock AsyncSession.
+
+    Usage (internal pipeline)::
+
+        result = await embedding_service.embed(
+            EmbeddingInput(
+                text="Large pothole near CBIT Main Gate.",
+                complaint_id=str(complaint.id),
+            )
+        )
+        embedding_id = result.embedding_id   # store on complaint row
 
     Usage (via FastAPI DI)::
 
@@ -51,16 +61,6 @@ class EmbeddingService:
             service: EmbeddingService = Depends(get_embedding_service),
         ):
             return await service.embed(body)
-
-    Usage (in pipeline orchestrator)::
-
-        result = await embedding_service.embed(
-            EmbeddingInput(
-                text="Large pothole near CBIT Main Gate.",
-                complaint_id=str(complaint.id),
-            )
-        )
-        # result.embedding_id can now be stored on the complaint record
     """
 
     def __init__(
@@ -71,8 +71,9 @@ class EmbeddingService:
         self._provider = provider
         self._session = session
         logger.info(
-            "[EmbeddingService] Initialised — provider={p}",
+            "[EmbeddingService] Initialised — provider={p}, dimension={dim}",
             p=self._provider.model_name,
+            dim=self._provider.dimension,
         )
 
     # -----------------------------------------------------------------------
@@ -81,27 +82,28 @@ class EmbeddingService:
 
     async def embed(self, payload: EmbeddingInput) -> EmbeddingResult:
         """
-        Generate and persist an embedding for the given text.
+        Generate and persist an embedding for the given complaint text.
 
         Steps:
-            1. Validate text is non-empty.
-            2. Call EmbeddingProvider.encode() → list[float].
+            1. Reject empty/whitespace input.
+            2. Call GeminiProvider.encode() → list[float] of length 3072.
             3. Persist Embedding row to PostgreSQL.
-            4. Return EmbeddingResult(embedding_id, dimension, embedding).
+            4. Return EmbeddingResult.
 
         Args:
-            payload: EmbeddingInput with text and optional complaint_id.
+            payload: EmbeddingInput (text, optional complaint_id).
 
         Returns:
-            EmbeddingResult with the persisted record's UUID, dimension, and vector.
+            EmbeddingResult(embedding_id, dimension=3072, embedding=[...]).
 
         Raises:
-            EmptyTextError:  If text is empty or whitespace-only (400).
-            ModelLoadError:  If the BGE-M3 model cannot be loaded (503).
-            InferenceError:  If encoding fails (500).
-            DatabaseError:   If the DB insert fails (500).
+            EmptyTextError:       text is empty or whitespace-only (400).
+            APIError:             Gemini API call failed (502).
+            TimeoutError:         Gemini API timed out (504).
+            InvalidResponseError: Gemini returned a malformed response (502).
+            DatabaseError:        PostgreSQL insert failed (500).
         """
-        # --- Step 1: Validate input ---
+        # --- Step 1: Validate ---
         if not payload.text or not payload.text.strip():
             logger.warning("[EmbeddingService] Rejected empty text")
             raise EmptyTextError()
@@ -115,20 +117,20 @@ class EmbeddingService:
         # --- Step 2: Generate embedding ---
         try:
             vector: list[float] = await self._provider.encode(payload.text)
-        except (ModelLoadError, InferenceError):
-            raise  # already typed — let the endpoint handler map to HTTP
+        except (APIError, TimeoutError, InvalidResponseError):
+            raise  # domain exceptions — let caller map to HTTP
         except Exception as exc:
             logger.error(
-                "[EmbeddingService] Unexpected encode error: {err}", err=str(exc)
+                "[EmbeddingService] Unexpected provider error: {err}", err=str(exc)
             )
-            raise InferenceError(detail=str(exc)) from exc
+            raise APIError(detail=str(exc)) from exc
 
         dimension = len(vector)
         logger.debug(
             "[EmbeddingService] Vector generated — dim={dim}", dim=dimension
         )
 
-        # --- Step 3: Persist to DB ---
+        # --- Step 3: Persist ---
         embedding_id = await self._persist(
             text=payload.text,
             complaint_id=payload.complaint_id,
@@ -142,7 +144,7 @@ class EmbeddingService:
             dim=dimension,
         )
 
-        # --- Step 4: Return result ---
+        # --- Step 4: Return ---
         return EmbeddingResult(
             embedding_id=embedding_id,
             dimension=dimension,
@@ -163,13 +165,11 @@ class EmbeddingService:
         """
         Insert an Embedding record and return its UUID string.
 
-        If pgvector is not installed, the vector is serialised as a JSON string
-        (fallback for development without PostgreSQL + pgvector).
+        If pgvector is not installed, the vector is JSON-serialised (Text fallback).
 
         Raises:
-            DatabaseError: If the SQLAlchemy session commit fails.
+            DatabaseError: On SQLAlchemyError during commit.
         """
-        # Serialise vector for non-pgvector fallback
         vector_value = vector if _PGVECTOR_AVAILABLE else json.dumps(vector)
 
         record = Embedding(
@@ -195,14 +195,14 @@ class EmbeddingService:
 
 
 # ---------------------------------------------------------------------------
-# Dependency providers (for FastAPI DI)
+# Dependency providers (FastAPI DI)
 # ---------------------------------------------------------------------------
 
 def get_embedding_service(session: AsyncSession) -> EmbeddingService:
     """
-    FastAPI dependency that returns a configured EmbeddingService.
+    FastAPI dependency — returns a configured EmbeddingService.
 
-    Wire into an endpoint like::
+    Wire into a router like::
 
         from utils.dependencies import get_db
 
@@ -215,24 +215,27 @@ def get_embedding_service(session: AsyncSession) -> EmbeddingService:
         ):
             ...
 
-    The BGEProvider is a process-level singleton — model load happens once.
+    The GeminiProvider is a process-level singleton — no model loading,
+    just one configured client per worker.
     """
-    from agents.embedding.bge_provider import BGEProvider
-    from config import get_settings
-
-    settings = get_settings()
-    provider = _get_or_create_provider(settings.embedding_model_name)
+    provider = _get_or_create_provider()
     return EmbeddingService(provider=provider, session=session)
 
 
-# Process-level provider singleton — model loaded once per worker
+# Process-level singleton — one GeminiProvider per worker process
 _provider_singleton: EmbeddingProvider | None = None
 
 
-def _get_or_create_provider(model_name: str) -> EmbeddingProvider:
-    """Return the singleton BGEProvider, creating it on first call."""
+def _get_or_create_provider() -> EmbeddingProvider:
+    """Return the singleton GeminiProvider, creating it on first call."""
     global _provider_singleton
     if _provider_singleton is None:
-        from agents.embedding.bge_provider import BGEProvider
-        _provider_singleton = BGEProvider(model_name=model_name)
+        from agents.embedding.gemini_provider import GeminiProvider
+        from config import get_settings
+        settings = get_settings()
+        _provider_singleton = GeminiProvider(
+            api_key=settings.gemini_api_key,
+            timeout=settings.embedding_api_timeout,
+            model=settings.embedding_model_name,
+        )
     return _provider_singleton
