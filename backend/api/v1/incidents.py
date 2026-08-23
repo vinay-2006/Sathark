@@ -1,32 +1,52 @@
+# =============================================================================
+# api.v1.incidents — Incident CRUD + Priority API endpoints
+# =============================================================================
+# Source: Prioritization-Agent/Sathark/backend/api/v1/incidents.py
+# All imports adapted to Main's package paths.
+# =============================================================================
+
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 
-from core.database import get_db
+from utils.dependencies import get_db
 from core.responses import SuccessResponse
-from core.exceptions import SatharkError
-from modules.incidents.schemas import (
+from utils.exceptions import SatharkError
+from schemas.incident import (
     IncidentCreate,
     IncidentMergeRequest,
+    IncidentStatusUpdateRequest,
     IncidentResponse,
     IncidentDetail,
 )
-from modules.incidents.service import (
-    create_incident,
-    merge_complaint,
-    get_incident,
-    list_incidents,
-    recalculate_incident_priority,
-)
+from services.incident_service import IncidentService
 from agents.priority.schemas import PriorityOutput
 from agents.priority.constants import PriorityEngineConfig
 
-router = APIRouter(prefix="/incidents", tags=["incidents"])
+router = APIRouter()
 
-# Default API configuration — unconfigured by default so business rules/weights must be explicitly supplied.
-# Does not invent factor weights or numeric scales not defined in PRD.
+# Default API configuration
 DEFAULT_API_PRIORITY_CONFIG = PriorityEngineConfig()
+
+# Service instance
+_incident_service = IncidentService()
+
+
+@router.put("/{incident_id}", response_model=SuccessResponse[IncidentResponse])
+async def api_update_incident_status(
+    incident_id: UUID,
+    payload: IncidentStatusUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Update incident status and propagate side effects to linked complaints and notifications."""
+    try:
+        res = await _incident_service.update_incident_status(
+            db, incident_id, payload.status, payload.note
+        )
+        return SuccessResponse(data=res, message=f"Incident status updated to {payload.status}")
+    except SatharkError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
 
 
 class RecalculatePriorityRequest(BaseModel):
@@ -41,7 +61,7 @@ async def api_create_incident(
 ):
     """Create a new Incident from initial complaint and available evidence."""
     try:
-        res = await create_incident(db, data, priority_config=DEFAULT_API_PRIORITY_CONFIG)
+        res = await _incident_service.create_incident(db, data, priority_config=DEFAULT_API_PRIORITY_CONFIG)
         return SuccessResponse(data=res, message="Incident created successfully")
     except SatharkError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)
@@ -54,7 +74,7 @@ async def api_merge_complaint(
 ):
     """Attach/merge a complaint to an existing incident and recalculate priority."""
     try:
-        res = await merge_complaint(db, request, priority_config=DEFAULT_API_PRIORITY_CONFIG)
+        res = await _incident_service.merge_complaint(db, request, priority_config=DEFAULT_API_PRIORITY_CONFIG)
         return SuccessResponse(data=res, message="Complaint merged and priority updated")
     except SatharkError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)
@@ -67,7 +87,7 @@ async def api_recalculate_priority(
 ):
     """Trigger priority recalculation for an incident."""
     try:
-        p_output = await recalculate_incident_priority(
+        p_output = await _incident_service.recalculate_incident_priority(
             db, payload.incident_id, trigger=payload.trigger, priority_config=DEFAULT_API_PRIORITY_CONFIG
         )
         return SuccessResponse(data=p_output, message="Priority recalculated successfully")
@@ -80,7 +100,7 @@ async def api_list_incidents(
     db: AsyncSession = Depends(get_db),
 ):
     """List all incidents with dynamically calculated age_hours."""
-    res_list = await list_incidents(db)
+    res_list = await _incident_service.list_incidents(db)
     return SuccessResponse(data=res_list)
 
 
@@ -91,7 +111,7 @@ async def api_get_incident(
 ):
     """Get incident detail including timeline and priority history."""
     try:
-        detail = await get_incident(db, incident_id)
+        detail = await _incident_service.get_incident(db, incident_id)
         return SuccessResponse(data=detail)
     except SatharkError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)

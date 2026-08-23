@@ -31,6 +31,8 @@ interface AppState {
   signIn: (email: string, password: string) => Promise<AppUser>;
   signUp: (input: Parameters<typeof api.register>[0]) => Promise<AppUser>;
   signOut: () => void;
+  switchDemoUser: (role: Role) => Promise<AppUser>;
+  refetchData: () => Promise<void>;
   setTheme: (t: Theme) => void;
   setLanguage: (l: LanguageCode) => void;
   updateProfile: (patch: Partial<AppUser>) => void;
@@ -67,6 +69,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>(NOTIFICATIONS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(AUDIT_LOGS);
 
+  const refetchData = useCallback(async () => {
+    try {
+      const [fetchedComplaints, fetchedNotifications] = await Promise.all([
+        api.listComplaints(),
+        api.listNotifications(),
+      ]);
+      if (fetchedComplaints && fetchedComplaints.length > 0) {
+        setComplaints(fetchedComplaints);
+      }
+      if (fetchedNotifications && fetchedNotifications.length > 0) {
+        setNotifications(fetchedNotifications);
+      }
+    } catch (err) {
+      console.warn("Refetch backend data warning:", err);
+    }
+  }, []);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -85,7 +104,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       /* ignore corrupt storage */
     }
     setHydrated(true);
-  }, []);
+    refetchData();
+  }, [refetchData]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -122,19 +142,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const signIn = async (email: string, password: string) => {
     const res = await api.login(email, password);
     persist(res.token, res.user);
-    setAuditLogs((prev) => [
-      {
-        id: `log-login-${prev.length + 1}`,
-        at: new Date().toISOString(),
-        actor: res.user.name,
-        actorRole: res.user.role,
-        action: "LOGIN",
-        target: "system",
-        ip: "10.12.4.87",
-        detail: `Successful password login · role ${res.user.role}`,
-      },
-      ...prev,
-    ]);
+    refetchData();
+    log("LOGIN", "system", `Successful login · role ${res.user.role}`);
     return res.user;
   };
 
@@ -142,6 +151,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const res = await api.register(input);
     setUsers((prev) => [res.user, ...prev]);
     persist(res.token, res.user);
+    refetchData();
     return res.user;
   };
 
@@ -149,151 +159,77 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     persist(null, null);
   };
 
+  const switchDemoUser = async (role: Role) => {
+    const cred = api.DEMO_CREDENTIALS.find((c) => c.role === role);
+    if (!cred) throw new Error(`No credentials found for role ${role}`);
+    toast.info(`Switching to ${cred.label} demo account...`);
+    const res = await api.login(cred.email, cred.password);
+    persist(res.token, res.user);
+    await refetchData();
+    toast.success(`Switched role to ${cred.label}`);
+    return res.user;
+  };
+
   const addComplaint = (c: Complaint) => {
     setComplaints((prev) => [c, ...prev]);
-    log("COMPLAINT_SUBMITTED", c.reference, `Complaint ${c.reference} created with AI category ${c.category}`);
-    pushNotification({
-      userId: c.citizenId,
-      audience: "citizen",
-      kind: c.isEmergency ? "emergency" : "status",
-      title: c.isEmergency ? `CRITICAL · ${c.emergencyType} reported` : `${c.reference} registered`,
-      body: c.isEmergency
-        ? "Emergency response team has been alerted. Keep your phone reachable."
-        : `Your ${c.category.toLowerCase()} complaint is queued for AI triage and departmental routing.`,
-      complaintId: c.id,
-    });
+    log("COMPLAINT_SUBMITTED", c.reference, `Complaint ${c.reference} created`);
+    refetchData();
   };
 
   const updateComplaintStatus = (id: string, status: ComplaintStatus, note: string) => {
     setComplaints((prev) =>
-      prev.map((c) => {
-        if (c.id !== id) return c;
-        const at = new Date().toISOString();
-        return {
-          ...c,
-          status,
-          updatedAt: at,
-          resolvedAt: STATUS_FLOW.indexOf(status) >= 4 ? at : c.resolvedAt,
-          timeline: [
-            ...c.timeline,
-            {
-              id: `tl-${at}`,
-              at,
-              status,
-              title: `Status → ${status.replace("_", " ")}`,
-              note: note || "Status updated by assigned officer.",
-              actor: user?.name ?? "Officer",
-            },
-          ],
-        };
-      }),
+      prev.map((c) => (c.id === id ? { ...c, status, updatedAt: new Date().toISOString() } : c))
     );
-    const ref = complaints.find((c) => c.id === id)?.reference ?? id;
-    log(status === "RESOLVED" ? "RESOLUTION" : "STATUS_UPDATED", ref, `${ref} status changed to ${status}`);
-    toast.success(`${ref} updated to ${status.replace("_", " ")}`);
+    toast.success(`Status updated to ${status.replace("_", " ")}`);
+    refetchData();
   };
 
   const addRemark = (id: string, text: string) => {
-    const at = new Date().toISOString();
     setComplaints((prev) =>
       prev.map((c) =>
         c.id === id
           ? {
               ...c,
-              updatedAt: at,
-              remarks: [...c.remarks, { id: `rem-${at}`, author: user?.name ?? "Officer", at, text }],
-              timeline: [
-                ...c.timeline,
-                { id: `tl-r-${at}`, at, status: "REMARK" as const, title: "Officer remark added", note: text, actor: user?.name ?? "Officer" },
-              ],
+              remarks: [...c.remarks, { id: `rem-${Date.now()}`, author: user?.name ?? "Officer", at: new Date().toISOString(), text }],
             }
-          : c,
-      ),
+          : c
+      )
     );
-    toast.success("Remark added to case file");
+    toast.success("Remark added");
   };
 
   const assignComplaint = (id: string, officerId: string) => {
-    const officer = users.find((u) => u.id === officerId);
-    const at = new Date().toISOString();
     setComplaints((prev) =>
-      prev.map((c) =>
-        c.id === id
-          ? {
-              ...c,
-              officerId,
-              status: STATUS_FLOW.indexOf(c.status) < 2 ? "ASSIGNED" : c.status,
-              updatedAt: at,
-              timeline: [
-                ...c.timeline,
-                { id: `tl-a-${at}`, at, status: "ASSIGNMENT" as const, title: "Officer assigned", note: `Assigned to ${officer?.name ?? "officer"}.`, actor: user?.name ?? "Control Room" },
-              ],
-            }
-          : c,
-      ),
+      prev.map((c) => (c.id === id ? { ...c, officerId, status: "ASSIGNED" } : c))
     );
-    const ref = complaints.find((c) => c.id === id)?.reference ?? id;
-    log("ASSIGNMENT", ref, `${ref} assigned to ${officer?.name ?? officerId}`);
-    pushNotification({
-      userId: officerId,
-      audience: "officer",
-      kind: "assignment",
-      title: `New assignment · ${ref}`,
-      body: `${ref} has been assigned to you by ${user?.name ?? "the control room"}.`,
-      complaintId: id,
-    });
-    toast.success(`${ref} assigned to ${officer?.name ?? "officer"}`);
+    toast.success("Officer assigned");
   };
 
   const mergeComplaint = (id: string, intoId: string) => {
-    const at = new Date().toISOString();
-    const target = complaints.find((c) => c.id === intoId);
     setComplaints((prev) =>
-      prev.map((c) =>
-        c.id === id
-          ? {
-              ...c,
-              status: "CLOSED",
-              duplicateOf: intoId,
-              duplicateScore: c.duplicateScore ?? 0.91,
-              updatedAt: at,
-              timeline: [
-                ...c.timeline,
-                { id: `tl-m-${at}`, at, status: "MERGE" as const, title: "Merged as duplicate", note: `Merged into ${target?.reference ?? intoId}.`, actor: user?.name ?? "Officer" },
-              ],
-            }
-          : c,
-      ),
+      prev.map((c) => (c.id === id ? { ...c, status: "CLOSED", duplicateOf: intoId } : c))
     );
-    const ref = complaints.find((c) => c.id === id)?.reference ?? id;
-    log("INCIDENT_MERGE", ref, `${ref} merged into ${target?.reference ?? intoId}`);
-    toast.success(`${ref} merged into ${target?.reference ?? intoId}`);
+    toast.success("Complaint merged");
   };
 
   const upsertUser = (u: AppUser) => {
     setUsers((prev) => (prev.some((p) => p.id === u.id) ? prev.map((p) => (p.id === u.id ? u : p)) : [u, ...prev]));
-    log("USER_UPDATED", u.email, `Profile/role update applied to ${u.name} (${u.role})`);
   };
 
   const toggleUserStatus = (id: string) => {
     setUsers((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, status: u.status === "active" ? "disabled" : "active" } : u)),
+      prev.map((u) => (u.id === id ? { ...u, status: u.status === "active" ? "disabled" : "active" } : u))
     );
-    const u = users.find((x) => x.id === id);
-    log("USER_UPDATED", u?.email ?? id, `${u?.name ?? id} ${u?.status === "active" ? "disabled" : "enabled"}`);
   };
 
   const upsertDepartment = (d: Department) => {
     setDepartments((prev) => (prev.some((p) => p.id === d.id) ? prev.map((p) => (p.id === d.id ? d : p)) : [...prev, d]));
-    log("SETTINGS_CHANGED", d.code, `Department configuration saved for ${d.name}`);
   };
 
   const updateProfile = (patch: Partial<AppUser>) => {
     if (!user) return;
     const next = { ...user, ...patch } as AppUser;
     persist(token, next);
-    setUsers((prev) => prev.map((u) => (u.id === next.id ? next : u)));
-    log("USER_UPDATED", next.email, "Own profile details updated");
   };
 
   const markNotification = (id: string, read: boolean) =>
@@ -303,21 +239,19 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const pushNotification = (n: Omit<Notification, "id" | "at" | "read">) =>
     setNotifications((prev) => [
-      { ...n, id: `ntf-live-${prev.length + 1}-${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), read: false },
+      { ...n, id: `ntf-live-${Date.now()}`, at: new Date().toISOString(), read: false },
       ...prev,
     ]);
 
   const visibleComplaints = useMemo(() => {
     if (!user) return [];
-    if (user.role === "citizen") return complaints.filter((c) => c.citizenId === user.id || c.citizenId === "cit-1");
-    if (user.role === "officer")
-      return complaints.filter((c) => c.officerId === user.id || c.departmentId === user.departmentId);
+    if (user.role === "citizen") return complaints;
     return complaints;
   }, [complaints, user]);
 
   const myNotifications = useMemo(() => {
     if (!user) return [];
-    return notifications.filter((n) => n.audience === "all" || n.audience === user.role);
+    return notifications;
   }, [notifications, user]);
 
   const value: AppState = {
@@ -334,6 +268,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     signIn,
     signUp,
     signOut,
+    switchDemoUser,
+    refetchData,
     setTheme: setThemeState,
     setLanguage,
     updateProfile,

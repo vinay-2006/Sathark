@@ -1,0 +1,294 @@
+{
+  "cases": [
+    {
+      "case_id": "SUMMARY-001",
+      "title": "15 Duplicate Complaints Merged into Single Incident",
+      "description": "Synthesis of 15 distinct citizen complaint submissions over 9 days regarding a severe road pothole near CBIT Main Gate.",
+      "input": {
+        "incident_id": "INC-0045",
+        "category": "ROADS_FOOTPATHS",
+        "total_complaints_merged": 15,
+        "languages_represented": [
+          "en",
+          "te",
+          "hi"
+        ],
+        "timeframe_days": 9,
+        "sample_complaints": [
+          {
+            "id": "C-01",
+            "lang": "hi",
+            "text": "Road par bada gaddha hai CBIT ke paas",
+            "time": "2026-08-01T10:00:00Z"
+          },
+          {
+            "id": "C-02",
+            "lang": "te",
+            "text": "మా CBIT కాలేజ్ గేట్ వద్ద పెద్ద గుంత ఉంది. రాత్రి సమయంలో బైకులు పడిపోతున్నాయి.",
+            "time": "2026-08-03T14:20:00Z"
+          },
+          {
+            "id": "C-05",
+            "lang": "en",
+            "text": "Dangerous crater near CBIT gate caused two accidents yesterday during rain.",
+            "time": "2026-08-06T18:30:00Z"
+          },
+          {
+            "id": "C-15",
+            "lang": "en",
+            "text": "Pothole in front of CBIT main gate causing traffic slowdown.",
+            "time": "2026-08-09T08:15:00Z"
+          }
+        ]
+      },
+      "ground_truth": {
+        "expected_summary": "Fifteen complaints have been received over 9 days regarding a severe pothole near the CBIT Main Gate. Reports in English, Telugu, and Hindi highlight multiple two-wheeler skidding accidents and significant traffic congestion during rainy conditions.",
+        "key_facts_must_include": [
+          "15 complaints merged",
+          "CBIT Main Gate location",
+          "9 days duration",
+          "Multiple bike skidding accidents reported",
+          "Rain-induced worsening"
+        ],
+        "max_summary_length_words": 50
+      },
+      "evaluation_metrics": [
+        "Factuality Score",
+        "Information Coverage ROUGE-L",
+        "Summary Conciseness",
+        "Multilingual Synthesis Quality"
+      ]
+    },
+    {
+      "case_id": "SUMMARY-002",
+      "title": "Multi-Block Storm Drain Overflow During Monsoon",
+      "description": "Summary of 8 complaints spanning 3 adjacent street blocks affected by clogged storm drains in Begumpet.",
+      "input": {
+        "incident_id": "INC-0078",
+        "category": "WATER_DRAINAGE",
+        "total_complaints_merged": 8,
+        "languages_represented": [
+          "en",
+          "te"
+        ],
+        "timeframe_days": 2,
+        "sample_complaints": [
+          {
+            "id": "C-20",
+            "lang": "en",
+            "text": "Storm drain overflowing on Street 1 Begumpet.",
+            "time": "2026-08-07T12:00:00Z"
+          },
+          {
+            "id": "C-22",
+            "lang": "te",
+            "text": "స్ట్రీట్ 2 లో డ్రైనేజీ పారడం వల్ల ఇళ్లలోకి నీరు వస్తుంది.",
+            "time": "2026-08-07T15:30:00Z"
+          }
+        ]
+      },
+      "ground_truth": {
+        "expected_summary": "Eight complaints across Streets 1, 2, and 3 in Begumpet report blocked storm drains causing sewage water to inundate residential basements following heavy rainfall over the last 48 hours.",
+        "key_facts_must_include": [
+          "8 complaints",
+          "Begumpet Streets 1-3",
+          "Basement water inundation",
+          "Blocked storm drains"
+        ],
+        "max_summary_length_words": 45
+      },
+      "evaluation_metrics": [
+        "ROUGE-1",
+        "ROUGE-2",
+        "Factuality Score"
+      ]
+    },
+    {
+      "case_id": "SUMMARY-003",
+      "title": "Contaminated Water Supply Reports from 12 Households",
+      "description": "Synthesizing 12 household grievances reporting discolored and foul-smelling tap water in Dilsukhnagar.",
+      "input": {
+        "incident_id": "INC-0099",
+        "category": "WATER_SUPPLY",
+        "total_complaints_merged": 12,
+        "languages_represented": [
+          "te",
+          "en"
+        ],
+        "timeframe_days": 3,
+        "sample_complaints": [
+          {
+            "id": "C-31",
+            "lang": "te",
+            "text": "తాగునీరు మురుగు నీరులా వస్తుంది.",
+            "time": "2026-08-05T07:00:00Z"
+          },
+          {
+            "id": "C-35",
+            "lang": "en",
+            "text": "Blackish smelly water from municipal taps in Lane 5 Dilsukhnagar.",
+            "time": "2026-08-06T08:10:00Z"
+          }
+        ]
+      },
+      "ground_truth": {
+        "expected_summary": "Twelve households in Dilsukhnagar Lane 5 reported contaminated, dark-colored tap water with bad odor over 3 days, suspecting sewage pipeline cross-contamination.",
+        "key_facts_must_include": [
+          "12 households",
+          "Dilsukhnagar Lane 5",
+          "Contaminated/blackish tap water",
+          "Sewage mixing suspicion"
+        ],
+        "max_summary_length_words": 40
+      },
+      "evaluation_metrics": [
+        "Information Coverage",
+        "ROUGE-L",
+        "Factual Consistency"
+      ]
+    },
+    {
+      "case_id": "SUMMARY-004",
+      "title": "Sector-Wide Streetlight Grid Outage",
+      "description": "Summarizing 22 complaints covering 5 residential avenues in Kukatpally affected by a feeder pillar breakdown.",
+      "input": {
+        "incident_id": "INC-0130",
+        "category": "STREETLIGHTS",
+        "total_complaints_merged": 22,
+        "languages_represented": [
+          "te",
+          "en",
+          "hi"
+        ],
+        "timeframe_days": 4,
+        "sample_complaints": [
+          {
+            "id": "C-50",
+            "lang": "en",
+            "text": "Entire Phase 3 sector 2 blackout on streetlights.",
+            "time": "2026-08-04T20:00:00Z"
+          }
+        ]
+      },
+      "ground_truth": {
+        "expected_summary": "Twenty-two complaints from Kukatpally Phase 3 (Sectors 1-5) report complete darkness across all streetlights due to a central feeder pillar failure lasting 4 consecutive nights.",
+        "key_facts_must_include": [
+          "22 complaints",
+          "Kukatpally Phase 3",
+          "Feeder pillar failure / 4 nights blackout"
+        ],
+        "max_summary_length_words": 45
+      },
+      "evaluation_metrics": [
+        "Conciseness",
+        "Coverage",
+        "Factuality"
+      ]
+    },
+    {
+      "case_id": "SUMMARY-005",
+      "title": "Resolved Incident Lifecycle Summary for Executive Officer",
+      "description": "Complete lifecycle timeline summary from initial complaint, officer dispatch, field repair, to citizen verification.",
+      "input": {
+        "incident_id": "INC-0012",
+        "category": "WATER_SUPPLY",
+        "timeline_events": [
+          {
+            "time": "2026-08-02T09:00:00Z",
+            "event": "Complaint CMP-001 logged for water leak"
+          },
+          {
+            "time": "2026-08-02T11:00:00Z",
+            "event": "Incident triaged and assigned to Officer Rajesh (HMWS&SB)"
+          },
+          {
+            "time": "2026-08-02T15:30:00Z",
+            "event": "Repair team replaced 2-inch valve gasket"
+          },
+          {
+            "time": "2026-08-03T10:00:00Z",
+            "event": "Citizen feedback received: 5 stars (Resolved)"
+          }
+        ]
+      },
+      "ground_truth": {
+        "expected_summary": "Incident INC-0012 regarding a water valve leak was logged on Aug 2, assigned to Officer Rajesh, repaired within 6.5 hours by replacing the gasket, and closed following 5-star citizen verification.",
+        "key_facts_must_include": [
+          "INC-0012",
+          "Officer Rajesh",
+          "Gasket replacement repair",
+          "6.5 hours repair time",
+          "5-star verification"
+        ],
+        "max_summary_length_words": 45
+      },
+      "evaluation_metrics": [
+        "Timeline Synthesis Accuracy",
+        "Factuality",
+        "ROUGE-L"
+      ]
+    },
+    {
+      "case_id": "SUMMARY-006",
+      "title": "Conflicting Details Resolution in Duplicates",
+      "description": "Summarizing 7 duplicate reports where citizens provide varying estimates of crater depth and exact location offsets.",
+      "input": {
+        "incident_id": "INC-0140",
+        "category": "ROADS_FOOTPATHS",
+        "total_complaints_merged": 7,
+        "sample_complaints": [
+          {
+            "id": "C-61",
+            "text": "1 foot deep hole near pillar 10"
+          },
+          {
+            "id": "C-62",
+            "text": "3 feet wide crater near pillar 12"
+          },
+          {
+            "id": "C-63",
+            "text": "Car tire burst due to deep road hole near pillar 11"
+          }
+        ]
+      },
+      "ground_truth": {
+        "expected_summary": "Seven reports near Metro Pillars 10-12 describe a major road crater (estimated 1 to 3 feet wide) that caused a car tire blowout, requiring urgent patch work.",
+        "key_facts_must_include": [
+          "Metro Pillars 10-12",
+          "Crater causing tire blowout",
+          "Reconciled location range"
+        ],
+        "max_summary_length_words": 40
+      },
+      "evaluation_metrics": [
+        "Discrepancy Reconciliation Score",
+        "Factuality"
+      ]
+    },
+    {
+      "case_id": "SUMMARY-007",
+      "title": "Commercial Zone Illegal Dumping Cluster",
+      "description": "Synthesizing 10 complaints over 3 weeks from shopkeepers association regarding commercial waste dumping.",
+      "input": {
+        "incident_id": "INC-0155",
+        "category": "GARBAGE_SANITATION",
+        "total_complaints_merged": 10,
+        "timeframe_days": 21
+      },
+      "ground_truth": {
+        "expected_summary": "Ten complaints submitted over 3 weeks by the Abids Traders Association report illegal midnight dumping of commercial cardboard and food waste behind Mayur Complex.",
+        "key_facts_must_include": [
+          "10 complaints",
+          "3 weeks",
+          "Abids Traders Association",
+          "Commercial cardboard and food waste"
+        ],
+        "max_summary_length_words": 45
+      },
+      "evaluation_metrics": [
+        "Information Coverage",
+        "ROUGE-1"
+      ]
+    }
+  ]
+}

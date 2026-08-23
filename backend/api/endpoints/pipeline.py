@@ -69,7 +69,8 @@ async def _get_pipeline_service(
     db: AsyncSession = Depends(get_db),
 ) -> PipelineService:
     """
-    Build a PipelineService with all four stages wired up.
+    Build a PipelineService with all stages wired up.
+    CV and Incident services are optional — degrade gracefully if unavailable.
     """
     from agents.duplicate.repository import DuplicateRepository
     from agents.duplicate.service import DuplicateService
@@ -86,11 +87,32 @@ async def _get_pipeline_service(
         repository=DuplicateRepository(session=db),
     )
 
+    # Optional: CV Service
+    cv_service = None
+    try:
+        from services.cv_service import CVService
+        cv_service = CVService()
+        if not cv_service.available:
+            cv_service = None
+    except Exception:
+        pass
+
+    # Optional: Incident Service
+    incident_service = None
+    try:
+        from services.incident_service import IncidentService
+        incident_service = IncidentService()
+    except Exception:
+        pass
+
     return PipelineService(
         speech_service=speech_service,
         nlp_agent=nlp_agent,
         embedding_service=embedding_service,
         duplicate_service=duplicate_service,
+        cv_service=cv_service,
+        incident_service=incident_service,
+        db=db,
     )
 
 

@@ -15,10 +15,11 @@ const priorityColor: Record<string, string> = {
   CRITICAL: "#ef4444",
 };
 
-function pinIcon(color: string, emergency: boolean) {
+function pinIcon(color: string, emergency: boolean, isIncident: boolean) {
+  const shapeStyle = isIncident ? "transform:rotate(45deg);border-radius:4px;" : "border-radius:50%;";
   return L.divIcon({
     className: "",
-    html: `<span style="display:block;width:18px;height:18px;border-radius:50%;background:${color};border:3px solid rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(15,23,42,.35)${emergency ? ";animation:sathark-ping 1.6s infinite" : ""}"></span>`,
+    html: `<span style="display:block;width:18px;height:18px;${shapeStyle}background:${color};border:3px solid rgba(255,255,255,.95);box-shadow:0 4px 12px rgba(15,23,42,.45)${emergency ? ";animation:sathark-ping 1.6s infinite" : ""}"></span>`,
     iconSize: [18, 18],
     iconAnchor: [9, 9],
   });
@@ -33,7 +34,7 @@ function PickerLayer({ onPick }: { onPick: (c: { lat: number; lng: number }) => 
   return null;
 }
 
-function Recenter({ center, zoom }: { center: [number, number]; zoom: number }) {
+function Recenter({ center, zoom, points }: { center: [number, number]; zoom: number; points: any[] }) {
   const map = useMap();
   useEffect(() => {
     map.setView(center, zoom);
@@ -78,7 +79,7 @@ export default function MapCanvas({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <Recenter center={center} zoom={zoom} />
+        <Recenter center={center} zoom={zoom} points={points} />
         {picker && onPick ? <PickerLayer onPick={onPick} /> : null}
 
         {heatmap
@@ -95,32 +96,51 @@ export default function MapCanvas({
                 }}
               >
                 <Popup>
-                  <p className="text-sm font-semibold">{c.count} incidents in this cell</p>
-                  <p className="text-xs text-muted-foreground">{c.critical} critical</p>
+                  <p className="text-sm font-semibold">{c.count} complaints/incidents in cell</p>
+                  <p className="text-xs text-muted-foreground">{c.critical} critical priority</p>
                 </Popup>
               </CircleMarker>
             ))
           : null}
 
-        {points.map((p) => (
-          <Marker
-            key={p.id}
-            position={[p.lat, p.lng]}
-            icon={pinIcon(priorityColor[p.priority] ?? "#0ea5e9", p.isEmergency)}
-          >
-            <Popup>
-              <div className="min-w-[190px] space-y-1.5">
-                <p className="font-mono text-[11px] text-muted-foreground">{p.reference}</p>
-                <p className="text-sm font-semibold leading-snug">{p.title}</p>
-                <p className="text-xs text-muted-foreground">{p.address}</p>
-                <div className="flex items-center gap-1.5 pt-1">
-                  <PriorityBadge priority={p.priority} />
-                  <span className="text-[11px] text-muted-foreground">{p.status.replace(/_/g, " ")}</span>
+        {points.map((p) => {
+          const isIncident = p.type === "incident";
+          return (
+            <Marker
+              key={`${p.type || "p"}-${p.id}`}
+              position={[p.lat, p.lng]}
+              icon={pinIcon(priorityColor[p.priority] ?? "#0ea5e9", p.isEmergency, isIncident)}
+            >
+              <Popup>
+                <div className="min-w-[210px] space-y-1.5 p-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-muted-foreground">{p.reference}</span>
+                    <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${isIncident ? "bg-amber-500/20 text-amber-500" : "bg-primary/20 text-primary"}`}>
+                      {isIncident ? "Incident Cluster" : "Complaint"}
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold leading-snug">{p.title}</p>
+                  <p className="text-xs text-muted-foreground">{p.address}</p>
+                  <div className="flex items-center gap-1.5 pt-1">
+                    <PriorityBadge priority={p.priority} />
+                    <span className="text-[11px] text-muted-foreground">{p.status.replace(/_/g, " ")}</span>
+                  </div>
+                  {isIncident && p.complaintCount ? (
+                    <p className="text-[11px] font-semibold text-primary">{p.complaintCount} linked complaint(s)</p>
+                  ) : null}
+                  <div className="pt-2 border-t border-border/50">
+                    <a
+                      href={isIncident ? `/app/incidents` : `/app/complaints/${p.id}`}
+                      className="inline-block text-xs font-semibold text-primary hover:underline"
+                    >
+                      {isIncident ? "View Incident →" : "View Complaint →"}
+                    </a>
+                  </div>
                 </div>
-              </div>
-            </Popup>
-          </Marker>
-        ))}
+              </Popup>
+            </Marker>
+          );
+        })}
 
         {value ? (
           <CircleMarker

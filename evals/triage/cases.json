@@ -1,0 +1,303 @@
+{
+  "cases": [
+    {
+      "case_id": "TRIAGE-001",
+      "title": "Pothole with Image Attachment - Duplicate Match to Existing Incident",
+      "description": "Newly submitted complaint reporting a severe pothole near CBIT Main Gate, containing image metadata matching existing active incident INC-0045.",
+      "input": {
+        "complaint_id": "CMP-2026-00101",
+        "text": "Deep crater pothole in front of CBIT main gate causing two-wheelers to skid.",
+        "category": "ROADS_FOOTPATHS",
+        "latitude": 17.39123,
+        "longitude": 78.31845,
+        "image_url": "uploads/pothole_cbit_01.jpg",
+        "visual_hash": "a4f8b2c910e34b",
+        "timestamp": "2026-08-08T08:15:00Z"
+      },
+      "active_incidents_in_vicinity": [
+        {
+          "incident_id": "INC-0045",
+          "title": "Large hazardous pothole near CBIT Main Gate",
+          "category": "ROADS_FOOTPATHS",
+          "latitude": 17.3912,
+          "longitude": 78.31841,
+          "created_at": "2026-08-01T10:00:00Z",
+          "visual_hash": "a4f8b2c910e34a",
+          "complaint_count": 14
+        }
+      ],
+      "ground_truth": {
+        "is_duplicate": true,
+        "matched_incident_id": "INC-0045",
+        "spatial_distance_meters": 5.4,
+        "semantic_similarity_score": 0.94,
+        "visual_similarity_score": 0.91,
+        "action": "MERGE_INTO_INCIDENT",
+        "extracted_entities": {
+          "category": "ROADS_FOOTPATHS",
+          "severity": "HIGH",
+          "landmarks": [
+            "CBIT Main Gate"
+          ]
+        }
+      },
+      "evaluation_metrics": [
+        "Duplicate Detection Precision",
+        "Duplicate Detection Recall",
+        "Semantic Similarity Score",
+        "Visual Hash Matching Accuracy"
+      ]
+    },
+    {
+      "case_id": "TRIAGE-002",
+      "title": "Water Main Leakage - Unique New Incident Creation",
+      "description": "First report of a high-pressure underground water pipe burst on Jubilee Hills Road No 36 with no nearby incidents.",
+      "input": {
+        "complaint_id": "CMP-2026-00102",
+        "text": "Water pipeline burst on Road No 36 Jubilee Hills outside Metro pillar 1205. Fresh drinking water gushing out onto road.",
+        "category": "WATER_SUPPLY",
+        "latitude": 17.4321,
+        "longitude": 78.4065,
+        "image_url": "uploads/pipe_leak_jh.jpg",
+        "timestamp": "2026-08-08T08:20:00Z"
+      },
+      "active_incidents_in_vicinity": [],
+      "ground_truth": {
+        "is_duplicate": false,
+        "matched_incident_id": null,
+        "spatial_distance_meters": null,
+        "action": "CREATE_NEW_INCIDENT",
+        "extracted_entities": {
+          "category": "WATER_SUPPLY",
+          "severity": "HIGH",
+          "landmarks": [
+            "Jubilee Hills Road No 36",
+            "Metro Pillar 1205"
+          ]
+        }
+      },
+      "evaluation_metrics": [
+        "False Positive Duplicate Rate",
+        "Category Precision",
+        "New Incident Creation Accuracy"
+      ]
+    },
+    {
+      "case_id": "TRIAGE-003",
+      "title": "Multilingual Duplicate Complaint - Same Incident in Telugu and English",
+      "description": "Telugu complaint reporting drinking water pipeline leak matches earlier English complaint at same location.",
+      "input": {
+        "complaint_id": "CMP-2026-00103",
+        "text": "మా వీధి దిల్ సుఖ్ నగర్ మెయిన్ రోడ్డు వద్ద మంచినీటి పైప్‌లైన్ లీకేజ్ అవుతోంది, నీరు వృథాగా పోతోంది.",
+        "category": "WATER_SUPPLY",
+        "latitude": 17.3688,
+        "longitude": 78.5242,
+        "image_url": null,
+        "timestamp": "2026-08-08T08:30:00Z"
+      },
+      "active_incidents_in_vicinity": [
+        {
+          "incident_id": "INC-0082",
+          "title": "Drinking water supply pipeline leakage near Dilsukhnagar Main Road",
+          "category": "WATER_SUPPLY",
+          "latitude": 17.36885,
+          "longitude": 78.52418,
+          "created_at": "2026-08-08T07:45:00Z",
+          "complaint_count": 1
+        }
+      ],
+      "ground_truth": {
+        "is_duplicate": true,
+        "matched_incident_id": "INC-0082",
+        "spatial_distance_meters": 6.1,
+        "cross_lingual_similarity_score": 0.92,
+        "action": "MERGE_INTO_INCIDENT",
+        "extracted_entities": {
+          "category": "WATER_SUPPLY",
+          "severity": "MEDIUM",
+          "landmarks": [
+            "Dilsukhnagar Main Road"
+          ]
+        }
+      },
+      "evaluation_metrics": [
+        "Cross-Lingual Embedding Match Accuracy",
+        "Duplicate Recall"
+      ]
+    },
+    {
+      "case_id": "TRIAGE-004",
+      "title": "Slight Location Shift - Duplicate Incident Across Street Corner",
+      "description": "Two citizen complaints for the same garbage pile dump submitted with 35-meter GPS discrepancy across opposite shop corners.",
+      "input": {
+        "complaint_id": "CMP-2026-00104",
+        "text": "Huge garbage pile accumulating behind Ameerpet Metro Station pillar A3.",
+        "category": "GARBAGE_SANITATION",
+        "latitude": 17.4376,
+        "longitude": 78.4483,
+        "image_url": "uploads/garbage_ameerpet_2.jpg",
+        "timestamp": "2026-08-08T08:40:00Z"
+      },
+      "active_incidents_in_vicinity": [
+        {
+          "incident_id": "INC-0091",
+          "title": "Uncleared solid waste bin overflow near Ameerpet Metro Junction",
+          "category": "GARBAGE_SANITATION",
+          "latitude": 17.4373,
+          "longitude": 78.4485,
+          "created_at": "2026-08-08T06:00:00Z",
+          "complaint_count": 3
+        }
+      ],
+      "ground_truth": {
+        "is_duplicate": true,
+        "matched_incident_id": "INC-0091",
+        "spatial_distance_meters": 39.2,
+        "semantic_similarity_score": 0.88,
+        "action": "MERGE_INTO_INCIDENT",
+        "extracted_entities": {
+          "category": "GARBAGE_SANITATION",
+          "severity": "MEDIUM",
+          "landmarks": [
+            "Ameerpet Metro Station"
+          ]
+        }
+      },
+      "evaluation_metrics": [
+        "Spatial Threshold Robustness",
+        "Duplicate Detection Recall"
+      ]
+    },
+    {
+      "case_id": "TRIAGE-005",
+      "title": "Vague Complaint Text - Flagged for Missing Location Detail",
+      "description": "Complaint containing minimal text 'road is bad fix soon' without photo or specific street address.",
+      "input": {
+        "complaint_id": "CMP-2026-00105",
+        "text": "road bad fix soon",
+        "category": "ROADS_FOOTPATHS",
+        "latitude": 17.4,
+        "longitude": 78.45,
+        "image_url": null,
+        "timestamp": "2026-08-08T08:50:00Z"
+      },
+      "active_incidents_in_vicinity": [],
+      "ground_truth": {
+        "is_duplicate": false,
+        "matched_incident_id": null,
+        "action": "FLAG_FOR_CLARIFICATION",
+        "confidence_score": 0.35,
+        "extracted_entities": {
+          "category": "ROADS_FOOTPATHS",
+          "severity": "LOW",
+          "landmarks": []
+        }
+      },
+      "evaluation_metrics": [
+        "Vague Complaint Detection Rate",
+        "Entity Completeness Check"
+      ]
+    },
+    {
+      "case_id": "TRIAGE-006",
+      "title": "Image-Text Mismatch - Text Says Streetlight, Image Shows Sewage Drain",
+      "description": "Text description claims streetlight is unlit, but attached photo clearly shows overflowing sewage drain.",
+      "input": {
+        "complaint_id": "CMP-2026-00106",
+        "text": "Streetlight pole #45 not glowing since yesterday evening.",
+        "category": "STREETLIGHTS",
+        "latitude": 17.415,
+        "longitude": 78.432,
+        "image_url": "uploads/sewage_overflow_mismatch.jpg",
+        "cv_detected_labels": [
+          "sewage",
+          "dirty water",
+          "drain"
+        ],
+        "timestamp": "2026-08-08T09:00:00Z"
+      },
+      "active_incidents_in_vicinity": [],
+      "ground_truth": {
+        "is_duplicate": false,
+        "has_multimodal_mismatch": true,
+        "corrected_category": "SEWAGE_DRAINAGE",
+        "action": "FLAG_MULTIMODAL_MISMATCH",
+        "extracted_entities": {
+          "category": "SEWAGE_DRAINAGE",
+          "severity": "HIGH"
+        }
+      },
+      "evaluation_metrics": [
+        "Multimodal Conflict Detection Precision",
+        "CV-NLP Category Reconciliation"
+      ]
+    },
+    {
+      "case_id": "TRIAGE-007",
+      "title": "Multi-Issue Complaint - Pothole Blocking Drainage Channel",
+      "description": "Citizen reports a damaged road surface where crumbling asphalt has caved into storm drain line.",
+      "input": {
+        "complaint_id": "CMP-2026-00107",
+        "text": "Collapsed road asphalt blocking stormwater drain near Panjagutta flyover pillar 12.",
+        "category": "ROADS_FOOTPATHS",
+        "latitude": 17.4255,
+        "longitude": 78.4512,
+        "image_url": "uploads/road_drain_collapse.jpg",
+        "timestamp": "2026-08-08T09:10:00Z"
+      },
+      "active_incidents_in_vicinity": [],
+      "ground_truth": {
+        "is_duplicate": false,
+        "primary_category": "ROADS_FOOTPATHS",
+        "secondary_category": "WATER_DRAINAGE",
+        "action": "CREATE_MULTI_TAG_INCIDENT",
+        "extracted_entities": {
+          "category": "ROADS_FOOTPATHS",
+          "severity": "HIGH",
+          "landmarks": [
+            "Panjagutta Flyover Pillar 12"
+          ]
+        }
+      },
+      "evaluation_metrics": [
+        "Multi-Label Tagging Accuracy",
+        "Primary Category Classification"
+      ]
+    },
+    {
+      "case_id": "TRIAGE-008",
+      "title": "Nighttime Photo - Dark Unlit Street with Missing Cover",
+      "description": "Low-light night photo of missing storm drain grating on dark unlit pedestrian footpath.",
+      "input": {
+        "complaint_id": "CMP-2026-00108",
+        "text": "Footpath drain cover missing on Road 10 Banjara Hills, pitch dark at night.",
+        "category": "SEWAGE_DRAINAGE",
+        "latitude": 17.412,
+        "longitude": 78.441,
+        "image_url": "uploads/night_missing_grate.jpg",
+        "cv_detected_labels": [
+          "open drain",
+          "footpath",
+          "hazard"
+        ],
+        "timestamp": "2026-08-08T21:30:00Z"
+      },
+      "active_incidents_in_vicinity": [],
+      "ground_truth": {
+        "is_duplicate": false,
+        "action": "CREATE_NEW_INCIDENT",
+        "extracted_entities": {
+          "category": "SEWAGE_DRAINAGE",
+          "severity": "HIGH",
+          "landmarks": [
+            "Road 10 Banjara Hills"
+          ]
+        }
+      },
+      "evaluation_metrics": [
+        "Low-Light Vision Accuracy",
+        "Severity Scoring"
+      ]
+    }
+  ]
+}

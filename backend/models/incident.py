@@ -1,19 +1,22 @@
 # =============================================================================
-# models.incident — Incident ORM model
+# models.incident — Incident ORM model (Enriched)
 # =============================================================================
 # An Incident groups one or more complaints about the same real-world problem.
-# Each incident has a location (PostGIS geography), category, status, and a
-# reference embedding for duplicate detection via pgvector cosine distance.
+# Each incident has a location, category, status, priority, evidence data,
+# and a reference embedding for duplicate detection via pgvector cosine distance.
+#
+# This model merges:
+#   - Main's original fields (incident_code, embedding, pgvector)
+#   - Priority-Agent's fields (evidence_data, complaint_ids, priority_score/level)
 #
 # PostgreSQL prerequisites:
 #   CREATE EXTENSION IF NOT EXISTS vector;
-#   CREATE EXTENSION IF NOT EXISTS postgis;
 # =============================================================================
 
 from __future__ import annotations
 
-from datetime import datetime
-from uuid import uuid4
+import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     DateTime,
@@ -21,6 +24,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    JSON,
     func,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -45,97 +49,118 @@ class Incident(Base):
     Multiple complaints can be attached to a single incident if they are
     determined to be duplicates (same category, nearby location, high
     vector similarity).
-
-    Columns:
-        id              — UUID primary key (human-readable INC-xxx alias via code)
-        incident_code   — Sequential human-readable code ("INC-102")
-        category        — Complaint category ("Road", "Garbage", "Water", etc.)
-        description     — Representative description (from the first complaint)
-        status          — Incident lifecycle ("open", "in_progress", "resolved")
-        latitude        — WGS-84 latitude
-        longitude       — WGS-84 longitude
-        complaint_count — Number of complaints attached to this incident
-        embedding       — Reference embedding vector (3072-dim, pgvector)
-        created_at      — UTC creation timestamp
-        updated_at      — UTC last-update timestamp
     """
 
     __tablename__ = "incidents"
 
+    # --- Identity ---
     id: Mapped[str] = mapped_column(
-        UUID(as_uuid=False),
+        String(36),
         primary_key=True,
-        default=lambda: str(uuid4()),
+        default=lambda: str(uuid.uuid4()),
     )
-    incident_code: Mapped[str] = mapped_column(
+    incident_code: Mapped[str | None] = mapped_column(
         String(32),
         unique=True,
-        nullable=False,
+        nullable=True,
         index=True,
         comment="Human-readable incident identifier, e.g. INC-102.",
     )
-    category: Mapped[str] = mapped_column(
-        String(64),
+
+    # --- Content ---
+    title: Mapped[str] = mapped_column(
+        String(255),
         nullable=False,
+        default="",
+    )
+    description: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+        comment="Representative description from the first complaint.",
+    )
+    category: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
         index=True,
         comment="Complaint category: Road, Garbage, Water, Electricity, etc.",
     )
-    description: Mapped[str] = mapped_column(
-        Text,
-        nullable=False,
-        comment="Representative description from the first complaint.",
+
+    # --- Location ---
+    latitude: Mapped[float | None] = mapped_column(
+        Float, nullable=True, comment="WGS-84 latitude."
     )
-    status: Mapped[str] = mapped_column(
-        String(24),
-        nullable=False,
-        default="open",
-        index=True,
-        comment="open | in_progress | resolved",
-    )
-    latitude: Mapped[float] = mapped_column(
-        Float,
-        nullable=False,
-        comment="WGS-84 latitude of the incident location.",
-    )
-    longitude: Mapped[float] = mapped_column(
-        Float,
-        nullable=False,
-        comment="WGS-84 longitude of the incident location.",
-    )
-    complaint_count: Mapped[int] = mapped_column(
-        Integer,
-        nullable=False,
-        default=1,
-        comment="Number of complaints attached to this incident.",
+    longitude: Mapped[float | None] = mapped_column(
+        Float, nullable=True, comment="WGS-84 longitude."
     )
 
-    # Embedding vector — pgvector if available, JSON Text fallback
+    address: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+    ward: Mapped[str | None] = mapped_column(
+        String(100), nullable=True
+    )
+
+    # --- Status & Priority (from Priority-Agent) ---
+    status: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default="OPEN",
+        index=True,
+        comment="OPEN | UNDER_REVIEW | IN_PROGRESS | RESOLVED | CLOSED",
+    )
+    priority_level: Mapped[str | None] = mapped_column(
+        String(50), nullable=True
+    )
+    priority_score: Mapped[float | None] = mapped_column(
+        Float, nullable=True
+    )
+
+    # --- Complaint tracking (from Priority-Agent) ---
+    complaint_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1,
+        comment="Number of complaints attached to this incident.",
+    )
+    complaint_ids: Mapped[dict | None] = mapped_column(
+        JSON, nullable=False, default=list,
+        comment="JSON list of linked complaint IDs.",
+    )
+
+    # --- Evidence (from Priority-Agent) ---
+    evidence_data: Mapped[dict | None] = mapped_column(
+        JSON, nullable=False, default=dict,
+        comment="Aggregated evidence from NLP/CV/Triage agents.",
+    )
+
+    # --- Embedding vector (from Main — pgvector) ---
     if _PGVECTOR_AVAILABLE and Vector is not None:
-        embedding: Mapped[list[float]] = mapped_column(
+        embedding: Mapped[list[float] | None] = mapped_column(
             Vector(_EMBEDDING_DIMENSION),
-            nullable=False,
+            nullable=True,
             comment="Reference embedding (3072-dim gemini-embedding-001).",
         )
     else:
-        embedding: Mapped[str] = mapped_column(  # type: ignore[assignment]
+        embedding: Mapped[str | None] = mapped_column(  # type: ignore[assignment]
             Text,
-            nullable=False,
+            nullable=True,
             comment="JSON-encoded embedding (pgvector not installed).",
         )
 
+    # --- Timestamps ---
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        server_default=func.now(),
         nullable=False,
+        default=lambda: datetime.now(timezone.utc),
     )
-    updated_at: Mapped[datetime | None] = mapped_column(
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        onupdate=func.now(),
-        nullable=True,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
     )
 
     def __repr__(self) -> str:
         return (
-            f"<Incident code={self.incident_code} category={self.category} "
-            f"status={self.status} complaints={self.complaint_count}>"
+            f"<Incident id={self.id} code={self.incident_code} "
+            f"category={self.category} status={self.status} "
+            f"priority={self.priority_level} complaints={self.complaint_count}>"
         )

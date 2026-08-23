@@ -1,0 +1,103 @@
+{
+  "name": "SATHARK Evaluation Benchmark Dataset",
+  "version": "1.0.0",
+  "created_at": "2026-08-08T06:00:00Z",
+  "description": "Comprehensive, realistic evaluation dataset for SATHARK AI-Powered Civic Incident Intelligence Platform, containing 38 test scenarios across Speech Intake, Triage (NLP/CV), Priority Reasoning, Summarization, and Citizen Feedback.",
+  "hackathon_compliance": {
+    "minimum_cases_required": 20,
+    "total_cases_provided": 38,
+    "status": "PASSING_READY"
+  },
+  "scorecard_targets": {
+    "speech_intake": {
+      "word_error_rate_max": 0.1,
+      "language_detection_accuracy_min": 0.95,
+      "translation_bleu_min": 0.85,
+      "end_to_end_accuracy_min": 0.9
+    },
+    "triage_nlp_cv": {
+      "duplicate_detection_precision_min": 0.9,
+      "duplicate_detection_recall_min": 0.88,
+      "category_classification_accuracy_min": 0.92,
+      "entity_extraction_precision_min": 0.9,
+      "multimodal_mismatch_detection_min": 0.85
+    },
+    "priority_engine": {
+      "priority_level_accuracy_min": 0.92,
+      "ranking_kendall_tau_min": 0.85,
+      "reasoning_explainability_pass_rate_min": 0.95,
+      "dynamic_aging_escalation_precision_min": 0.9
+    },
+    "summarization_agent": {
+      "factuality_score_min": 0.9,
+      "information_coverage_rouge_l_min": 0.75,
+      "conciseness_word_limit_pass_rate_min": 0.95
+    },
+    "feedback_loop": {
+      "reopen_trigger_precision_min": 0.92,
+      "sentiment_classification_accuracy_min": 0.9,
+      "root_cause_tagging_accuracy_min": 0.88
+    },
+    "overall_system": {
+      "target_scorecard_pass_rate": 0.9
+    }
+  },
+  "case_manifest": {
+    "speech": [
+      "SPEECH-001",
+      "SPEECH-002",
+      "SPEECH-003",
+      "SPEECH-004",
+      "SPEECH-005",
+      "SPEECH-006",
+      "SPEECH-007"
+    ],
+    "triage": [
+      "TRIAGE-001",
+      "TRIAGE-002",
+      "TRIAGE-003",
+      "TRIAGE-004",
+      "TRIAGE-005",
+      "TRIAGE-006",
+      "TRIAGE-007",
+      "TRIAGE-008"
+    ],
+    "priority": [
+      "PRIORITY-001",
+      "PRIORITY-002",
+      "PRIORITY-003",
+      "PRIORITY-004",
+      "PRIORITY-005",
+      "PRIORITY-006",
+      "PRIORITY-007",
+      "PRIORITY-008"
+    ],
+    "summarization": [
+      "SUMMARY-001",
+      "SUMMARY-002",
+      "SUMMARY-003",
+      "SUMMARY-004",
+      "SUMMARY-005",
+      "SUMMARY-006",
+      "SUMMARY-007"
+    ],
+    "feedback": [
+      "FEEDBACK-001",
+      "FEEDBACK-002",
+      "FEEDBACK-003",
+      "FEEDBACK-004",
+      "FEEDBACK-005",
+      "FEEDBACK-006",
+      "FEEDBACK-007",
+      "FEEDBACK-008"
+    ]
+  },
+  "cases_summary": {
+    "speech_cases_count": 7,
+    "triage_cases_count": 8,
+    "priority_cases_count": 8,
+    "summarization_cases_count": 7,
+    "feedback_cases_count": 8,
+    "total": 38
+  }
+}

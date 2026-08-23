@@ -1,0 +1,245 @@
+{
+  "cases": [
+    {
+      "case_id": "PRIORITY-001",
+      "title": "Dangerous Pothole with Multiple Victims on High-Density Arterial Road",
+      "description": "Deep 4-foot wide pothole on main arterial road during monsoon, caused 3 motorcycle slips resulting in injuries.",
+      "input": {
+        "incident_id": "INC-0045",
+        "category": "ROADS_FOOTPATHS",
+        "title": "Large hazardous pothole near CBIT Main Gate",
+        "complaint_count": 15,
+        "location_type": "arterial_road",
+        "has_injuries_or_accidents": true,
+        "accident_count": 3,
+        "weather_condition": "heavy_rain",
+        "aging_hours": 24,
+        "affected_population": "high"
+      },
+      "ground_truth": {
+        "priority": "CRITICAL",
+        "priority_score": 95,
+        "reasoning": "High-density arterial road pothole combined with active monsoon rain and 3 reported accidents/injuries poses immediate threat to public safety.",
+        "key_risk_factors": [
+          "Accident Reports",
+          "Arterial Road Traffic",
+          "Monsoon Hazard Escalation"
+        ],
+        "sla_hours_target": 6
+      },
+      "evaluation_metrics": [
+        "Priority Level Accuracy",
+        "Reasoning Factor Precision",
+        "SLA Calculation"
+      ]
+    },
+    {
+      "case_id": "PRIORITY-002",
+      "title": "Minor Streetlight Issue in Residential Lane",
+      "description": "Single flickering streetlight in quiet dead-end residential lane with low traffic.",
+      "input": {
+        "incident_id": "INC-0102",
+        "category": "STREETLIGHTS",
+        "title": "Single flickering lamp pole in Tarnaka Lane 3",
+        "complaint_count": 1,
+        "location_type": "residential_cul_de_sac",
+        "has_injuries_or_accidents": false,
+        "accident_count": 0,
+        "weather_condition": "clear",
+        "aging_hours": 4,
+        "affected_population": "low"
+      },
+      "ground_truth": {
+        "priority": "LOW",
+        "priority_score": 25,
+        "reasoning": "Single light pole issue in low-density residential lane with no safety incident reported.",
+        "key_risk_factors": [
+          "Single Citizen Impact",
+          "Non-Arterial Location"
+        ],
+        "sla_hours_target": 72
+      },
+      "evaluation_metrics": [
+        "Priority Level Accuracy",
+        "Low-Priority Score Calibration"
+      ]
+    },
+    {
+      "case_id": "PRIORITY-003",
+      "title": "Raw Sewage Overflow inside Government School Campus",
+      "description": "Main sewage line backup overflowing into primary school compound 1 hour before morning school assembly.",
+      "input": {
+        "incident_id": "INC-0105",
+        "category": "SEWAGE_DRAINAGE",
+        "title": "Sewage line overflow inside Primary School yard",
+        "complaint_count": 4,
+        "location_type": "school_zone",
+        "has_injuries_or_accidents": false,
+        "health_hazard_flag": true,
+        "vulnerable_group": "children",
+        "aging_hours": 2,
+        "affected_population": "high"
+      },
+      "ground_truth": {
+        "priority": "HIGH",
+        "priority_score": 88,
+        "reasoning": "Sewage contamination inside school premises poses acute health risk to young children, requiring prompt sanitation intervention.",
+        "key_risk_factors": [
+          "School Zone Vulnerability",
+          "Biological Health Hazard"
+        ],
+        "sla_hours_target": 12
+      },
+      "evaluation_metrics": [
+        "Vulnerable Location Weighting",
+        "Priority Accuracy"
+      ]
+    },
+    {
+      "case_id": "PRIORITY-004",
+      "title": "Live High Voltage Cable Hanging Near Busy Market",
+      "description": "Snapped 11kV electrical wire dangling 5 feet above street level in crowded vegetable market area.",
+      "input": {
+        "incident_id": "INC-0110",
+        "category": "ELECTRICITY",
+        "title": "Snapped high-voltage electric cable near Rythu Bazar",
+        "complaint_count": 6,
+        "location_type": "commercial_market",
+        "has_injuries_or_accidents": false,
+        "life_threatening_hazard": true,
+        "aging_hours": 1,
+        "affected_population": "very_high"
+      },
+      "ground_truth": {
+        "priority": "CRITICAL",
+        "priority_score": 98,
+        "reasoning": "Exposed high-voltage wire in densely populated market creates extreme electrocution hazard requiring emergency power cut-off.",
+        "key_risk_factors": [
+          "Life Threatening Electrocution Hazard",
+          "Dense Pedestrian Zone"
+        ],
+        "sla_hours_target": 2
+      },
+      "evaluation_metrics": [
+        "Emergency Life Safety Trigger",
+        "Priority Score Calibration"
+      ]
+    },
+    {
+      "case_id": "PRIORITY-005",
+      "title": "Garbage Overflow near Apartment Complex",
+      "description": "Uncollected commercial waste bin overflowing onto residential sidewalk for 2 days.",
+      "input": {
+        "incident_id": "INC-0115",
+        "category": "GARBAGE_SANITATION",
+        "title": "Solid waste bin overflow in Somajiguda",
+        "complaint_count": 3,
+        "location_type": "residential_arterial",
+        "has_injuries_or_accidents": false,
+        "aging_hours": 48,
+        "affected_population": "medium"
+      },
+      "ground_truth": {
+        "priority": "MEDIUM",
+        "priority_score": 52,
+        "reasoning": "Garbage accumulation causes public nuisance and foul odor, moderate priority for routine municipal collection vehicle dispatch.",
+        "key_risk_factors": [
+          "Sanitation Delay",
+          "Moderate Citizen Volume"
+        ],
+        "sla_hours_target": 36
+      },
+      "evaluation_metrics": [
+        "Medium Priority Score Accuracy",
+        "Reasoning Granularity"
+      ]
+    },
+    {
+      "case_id": "PRIORITY-006",
+      "title": "Aging Incident Escalation - Unresolved Water Leak Pending 10 Days",
+      "description": "Clean water leakage initially rated Medium priority remained unserviced for 240 hours, auto-escalating to High priority.",
+      "input": {
+        "incident_id": "INC-0032",
+        "category": "WATER_SUPPLY",
+        "title": "Water leak from pipe valve on Malakpet road",
+        "complaint_count": 8,
+        "location_type": "residential_main",
+        "initial_priority": "MEDIUM",
+        "aging_hours": 240,
+        "water_loss_volume_liters_est": 50000
+      },
+      "ground_truth": {
+        "priority": "HIGH",
+        "priority_score": 82,
+        "reasoning": "Unresolved for 10 days with continuous clean water loss of ~50,000 liters; dynamic aging algorithm escalated priority from Medium to High.",
+        "key_risk_factors": [
+          "Aging SLA Breach (>200 hrs)",
+          "Resource Loss Volume"
+        ],
+        "sla_hours_target": 12
+      },
+      "evaluation_metrics": [
+        "Dynamic Aging Escalation Accuracy",
+        "Priority Re-ranking Correlation"
+      ]
+    },
+    {
+      "case_id": "PRIORITY-007",
+      "title": "Broken Park Bench in Public Garden",
+      "description": "Damaged wooden bench slate in public park requiring minor carpentry repair.",
+      "input": {
+        "incident_id": "INC-0120",
+        "category": "PUBLIC_PARKS",
+        "title": "Broken wooden bench seat in NTR Garden",
+        "complaint_count": 1,
+        "location_type": "recreational_park",
+        "has_injuries_or_accidents": false,
+        "aging_hours": 12,
+        "affected_population": "low"
+      },
+      "ground_truth": {
+        "priority": "LOW",
+        "priority_score": 18,
+        "reasoning": "Minor civic amenity damage in recreational space with no safety impact.",
+        "key_risk_factors": [
+          "Non-Urgent Amenity"
+        ],
+        "sla_hours_target": 120
+      },
+      "evaluation_metrics": [
+        "Low Priority Scoring Accuracy",
+        "Explainability Precision"
+      ]
+    },
+    {
+      "case_id": "PRIORITY-008",
+      "title": "Water Main Supply Pipe Burst Outside Major Hospital",
+      "description": "Main water supply pipeline burst outside Gandhi Hospital entrance flooding ambulance bay.",
+      "input": {
+        "incident_id": "INC-0125",
+        "category": "WATER_SUPPLY",
+        "title": "Pipe burst outside Gandhi Hospital emergency gate",
+        "complaint_count": 12,
+        "location_type": "hospital_emergency_zone",
+        "has_injuries_or_accidents": false,
+        "hospital_access_impact": true,
+        "aging_hours": 3,
+        "affected_population": "high"
+      },
+      "ground_truth": {
+        "priority": "CRITICAL",
+        "priority_score": 94,
+        "reasoning": "Pipe burst obstructing emergency medical access to major hospital requires immediate utility shutdown and repair.",
+        "key_risk_factors": [
+          "Hospital Emergency Access Obstruction",
+          "High Water Volume"
+        ],
+        "sla_hours_target": 4
+      },
+      "evaluation_metrics": [
+        "Hospital Zone Critical Override",
+        "Priority Accuracy"
+      ]
+    }
+  ]
+}

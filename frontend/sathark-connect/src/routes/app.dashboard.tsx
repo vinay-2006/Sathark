@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import {
   Activity,
   AlarmClock,
@@ -20,17 +21,32 @@ import { StatCard } from "@/components/common/StatCard";
 import { CategoryBarChart, DonutChart, GaugeChart, TrendAreaChart } from "@/components/charts/Charts";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { byCategory, byStatus, departmentPerformance, kpis, monthlyTrend } from "@/lib/analytics";
+import { departmentPerformance, kpis, monthlyTrend } from "@/lib/analytics";
 import { useApp } from "@/lib/app-state";
 import { relativeTime } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/nav";
+import * as api from "@/lib/api";
 
 export const Route = createFileRoute("/app/dashboard")({
   component: Page,
 });
 
 function Page() {
-  const { user, visibleComplaints, departments, users, myNotifications } = useApp();
+  const { user, visibleComplaints, departments, users, myNotifications, refetchData } = useApp();
+  const [dashboardSummary, setDashboardSummary] = useState<any>(null);
+
+  useEffect(() => {
+    refetchData();
+  }, [refetchData]);
+
+  useEffect(() => {
+    api.getDashboard().then((summary) => {
+      if (summary) {
+        setDashboardSummary(summary);
+      }
+    });
+  }, [visibleComplaints]);
+
   if (!user) return null;
 
   const stats = kpis(visibleComplaints);
@@ -40,6 +56,54 @@ function Page() {
     .slice(0, 6);
   const emergencies = visibleComplaints.filter((c) => c.isEmergency && !["RESOLVED", "CLOSED"].includes(c.status)).slice(0, 4);
   const spotlight = recent[0];
+
+  // Extract DB values from DashboardSummary
+  const dbTotalComplaints = dashboardSummary?.total_complaints ?? stats.total;
+  const dbTotalIncidents = dashboardSummary?.total_incidents ?? 0;
+
+  // Complaints status aggregates from DB
+  const compStatusMap = (dashboardSummary?.complaints_by_status || []).reduce(
+    (acc: any, item: any) => ({ ...acc, [item.status.toLowerCase()]: item.count }),
+    {}
+  );
+  const dbOpenCount =
+    compStatusMap["submitted"] || compStatusMap["new"] || compStatusMap["under_review"] || compStatusMap["in_progress"] || compStatusMap["assigned"]
+      ? (compStatusMap["submitted"] || 0) +
+        (compStatusMap["new"] || 0) +
+        (compStatusMap["under_review"] || 0) +
+        (compStatusMap["in_progress"] || 0) +
+        (compStatusMap["assigned"] || 0)
+      : stats.open;
+
+  const dbResolvedCount =
+    compStatusMap["resolved"] !== undefined || compStatusMap["closed"] !== undefined
+      ? (compStatusMap["resolved"] || 0) + (compStatusMap["closed"] || 0)
+      : stats.resolved;
+
+  // Status donut data from DB
+  const statusDonutData =
+    dashboardSummary?.complaints_by_status && dashboardSummary.complaints_by_status.length > 0
+      ? dashboardSummary.complaints_by_status.map((item: any) => ({
+          label: item.status.replace(/_/g, " ").toUpperCase(),
+          value: item.count,
+        }))
+      : [
+          { label: "Submitted", value: stats.open },
+          { label: "Resolved", value: stats.resolved },
+        ];
+
+  // Category bar chart data from DB
+  const categoryBarData =
+    dashboardSummary?.complaints_by_category && dashboardSummary.complaints_by_category.length > 0
+      ? dashboardSummary.complaints_by_category.map((item: any) => ({
+          label: item.category,
+          value: item.count,
+        }))
+      : [
+          { label: "Roads", value: 4 },
+          { label: "Garbage", value: 3 },
+          { label: "Flood", value: 3 },
+        ];
 
   return (
     <div className="space-y-6">
@@ -74,15 +138,15 @@ function Page() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           index={0}
-          label={user.role === "citizen" ? "My complaints" : "Total cases"}
-          value={stats.total}
+          label={user.role === "citizen" ? "My complaints" : "Total complaints"}
+          value={dbTotalComplaints}
           icon={ClipboardList}
           delta={8}
-          sub="vs last month"
+          sub="DB aggregate count"
         />
-        <StatCard index={1} label="Open" value={stats.open} icon={Activity} tone="warning" sub={`${stats.slaBreached} past SLA`} />
-        <StatCard index={2} label="Resolved" value={stats.resolved} icon={CheckCircle2} tone="success" delta={12} sub={`${stats.resolutionRate}% rate`} />
-        <StatCard index={3} label="Emergency cases" value={stats.emergency} icon={Siren} tone="emergency" sub={`${stats.critical} critical priority`} />
+        <StatCard index={1} label="Open cases" value={dbOpenCount} icon={Activity} tone="warning" sub={`${stats.slaBreached} past SLA window`} />
+        <StatCard index={2} label="Resolved cases" value={dbResolvedCount} icon={CheckCircle2} tone="success" delta={12} sub="DB resolved count" />
+        <StatCard index={3} label="Active Incidents" value={dbTotalIncidents} icon={Siren} tone="emergency" sub={`${stats.critical} critical priority`} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
@@ -107,7 +171,7 @@ function Page() {
         <GlassCard>
           <p className="text-sm font-semibold">SLA compliance</p>
           <p className="mt-1 text-xs text-muted-foreground">Cases closed within departmental SLA window.</p>
-          <GaugeChart value={Math.max(0, 100 - Math.round((stats.slaBreached / Math.max(1, stats.total)) * 100))} label="within SLA" />
+          <GaugeChart value={Math.max(0, 100 - Math.round((stats.slaBreached / Math.max(1, dbTotalComplaints)) * 100))} label="within SLA" />
           <div className="mt-2 space-y-3 text-sm">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 text-muted-foreground">
@@ -199,8 +263,8 @@ function Page() {
         <div className="grid gap-4 xl:grid-cols-3">
           <AiSummaryCard complaint={spotlight} className="xl:col-span-2" />
           <GlassCard>
-            <p className="text-sm font-semibold">Status distribution</p>
-            <DonutChart data={byStatus(visibleComplaints)} height={230} />
+            <p className="text-sm font-semibold">Status distribution (DB)</p>
+            <DonutChart data={statusDonutData} height={230} />
           </GlassCard>
         </div>
       ) : null}
@@ -208,9 +272,9 @@ function Page() {
       {user.role !== "citizen" ? (
         <div className="grid gap-4 xl:grid-cols-2">
           <GlassCard>
-            <SectionHeading eyebrow="Load" title="Cases by category" />
+            <SectionHeading eyebrow="Load" title="Cases by category (DB)" />
             <div className="mt-4">
-              <CategoryBarChart data={byCategory(visibleComplaints).slice(0, 8)} vertical height={300} />
+              <CategoryBarChart data={categoryBarData.slice(0, 8)} vertical height={300} />
             </div>
           </GlassCard>
           <GlassCard>

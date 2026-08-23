@@ -27,7 +27,7 @@ import { ROLE_LABEL } from "@/lib/nav";
 import { LANGUAGES, type LanguageCode } from "@/lib/types";
 
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
-  const { user, theme, setTheme, language, setLanguage, myNotifications, unreadCount, markAllRead, markNotification, signOut } =
+  const { user, theme, setTheme, language, setLanguage, myNotifications, unreadCount, markAllRead, markNotification, signOut, switchDemoUser } =
     useApp();
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -65,6 +65,18 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
                 {l.native}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+
+        {/* Demo User Switcher */}
+        <Select value={user.role} onValueChange={(v) => switchDemoUser(v as Role)}>
+          <SelectTrigger className="hidden h-9 w-[110px] sm:flex bg-primary/10 border-primary/20 text-xs font-semibold text-primary" aria-label="Demo Role Switcher">
+            <SelectValue placeholder="Role" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="citizen">👤 Citizen</SelectItem>
+            <SelectItem value="officer">👮 Officer</SelectItem>
+            <SelectItem value="admin">🛡️ Admin</SelectItem>
           </SelectContent>
         </Select>
 

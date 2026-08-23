@@ -125,6 +125,59 @@ class ComplaintService:
             notification_type=NotificationType.COMPLAINT_SUBMITTED,
         )
 
+        # -- Incident Creation / Duplicate Linking -----------------------------
+        try:
+            from services.incident_service import IncidentService
+            from schemas.incident import IncidentCreate, IncidentMergeRequest
+            from models.incident import Incident
+            inc_service = IncidentService()
+
+            near_stmt = (
+                select(Incident)
+                .where(Incident.category == complaint.category)
+                .where(Incident.status.in_(["OPEN", "IN_PROGRESS", "UNDER_REVIEW", "INVESTIGATING"]))
+            )
+            near_res = await self._db.execute(near_stmt)
+            near_incidents = near_res.scalars().all()
+
+            matched_inc = None
+            if complaint.latitude and complaint.longitude:
+                for inc in near_incidents:
+                    if inc.latitude and inc.longitude:
+                        dist = ((inc.latitude - complaint.latitude)**2 + (inc.longitude - complaint.longitude)**2)**0.5
+                        if dist < 0.005:
+                            matched_inc = inc
+                            break
+
+            if matched_inc:
+                merge_req = IncidentMergeRequest(
+                    incident_id=uuid.UUID(matched_inc.id),
+                    complaint_id=str(complaint.id),
+                )
+                inc_resp = await inc_service.merge_complaint(self._db, merge_req)
+                complaint.incident_id = uuid.UUID(inc_resp.id)
+                logger.info("Merged complaint id={} into existing incident id={}", complaint.id, inc_resp.id)
+            else:
+                inc_req = IncidentCreate(
+                    title=f"Incident: {complaint.title[:80]}",
+                    description=complaint.text or complaint.title,
+                    category=complaint.category or "Roads",
+                    location_lat=complaint.latitude,
+                    location_lng=complaint.longitude,
+                    address=complaint.address or "Hyderabad",
+                    initial_complaint_id=str(complaint.id),
+                )
+                inc_resp = await inc_service.create_incident(self._db, inc_req)
+                complaint.incident_id = uuid.UUID(inc_resp.id)
+                if inc_resp.priority_level:
+                    complaint.priority = inc_resp.priority_level
+                logger.info("Created new incident id={} for complaint id={}", inc_resp.id, complaint.id)
+
+            await self._db.commit()
+            await self._db.refresh(complaint)
+        except Exception as inc_err:
+            logger.warning("Auto incident linking failed for complaint {}: {}", complaint.id, inc_err)
+
         return ComplaintResponse.model_validate(complaint)
 
     # ------------------------------------------------------------------

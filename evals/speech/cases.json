@@ -1,0 +1,210 @@
+{
+  "cases": [
+    {
+      "case_id": "SPEECH-001",
+      "title": "Telugu Voice Complaint - Open Manhole in Kukatpally",
+      "description": "Citizen submitted a audio voice message in Telugu reporting a dangerous open manhole on the main road in KPHB Phase 1.",
+      "input": {
+        "audio_file": "speech/audio/speech_001_telugu_manhole.wav",
+        "audio_duration_seconds": 8.4,
+        "spoken_language": "te",
+        "audio_quality": "clear",
+        "speaker_accent": "Telangana dialect"
+      },
+      "ground_truth": {
+        "transcript_raw": "మా కేపీహెచ్‌బీ కాలనీ మెయిన్ రోడ్డులో ఒక పెద్ద మ్యాన్‌హోల్ మూత లేకుండా ఉంది. రాత్రి సమయంలో బైకులు పడిపోయే ప్రమాదం ఉంది, వెంటనే అధికారులు చర్యలు తీసుకోవాలి.",
+        "transcript_en": "There is a large manhole without a cover on our KPHB Colony main road. There is a risk of bikes falling in during night time, authorities should take action immediately.",
+        "detected_language": "te",
+        "category": "SEWAGE_DRAINAGE",
+        "severity": "HIGH",
+        "extracted_entities": {
+          "landmark": "KPHB Colony Main Road",
+          "hazard_type": "open manhole",
+          "risk": "night accidents"
+        }
+      },
+      "evaluation_metrics": [
+        "WER",
+        "Language Detection Accuracy",
+        "Translation BLEU",
+        "Entity Extraction Precision"
+      ]
+    },
+    {
+      "case_id": "SPEECH-002",
+      "title": "English Voice Complaint - Severe Water Logging at Mindspace Flyover",
+      "description": "Voice complaint in English describing severe water accumulation on the Madhapur slip road near Mindspace IT Park.",
+      "input": {
+        "audio_file": "speech/audio/speech_002_english_waterlogging.wav",
+        "audio_duration_seconds": 11.2,
+        "spoken_language": "en",
+        "audio_quality": "clear",
+        "speaker_accent": "Indian English"
+      },
+      "ground_truth": {
+        "transcript_raw": "Hello, there is heavy water logging near the Mindspace flyover slip road towards Inorbit mall. Traffic is completely jammed and vehicles are getting stuck in deep water.",
+        "transcript_en": "Hello, there is heavy water logging near the Mindspace flyover slip road towards Inorbit mall. Traffic is completely jammed and vehicles are getting stuck in deep water.",
+        "detected_language": "en",
+        "category": "WATER_DRAINAGE",
+        "severity": "CRITICAL",
+        "extracted_entities": {
+          "landmark": "Mindspace Flyover Slip Road",
+          "direction": "Towards Inorbit Mall",
+          "impact": "Traffic jammed, vehicles stuck"
+        }
+      },
+      "evaluation_metrics": [
+        "WER",
+        "Language Detection Accuracy",
+        "Entity Extraction Precision"
+      ]
+    },
+    {
+      "case_id": "SPEECH-003",
+      "title": "Hinglish/Hindi Voice Complaint - Sparking Transformer near Secunderabad Station",
+      "description": "Citizen reporting in Hindi/Hinglish about an electrical transformer emitting sparks near Secunderabad Railway Station.",
+      "input": {
+        "audio_file": "speech/audio/speech_003_hinglish_transformer.wav",
+        "audio_duration_seconds": 9.8,
+        "spoken_language": "hi",
+        "audio_quality": "medium_noise",
+        "speaker_accent": "Hyderabadi Hindi"
+      },
+      "ground_truth": {
+        "transcript_raw": "Secunderabad station ke paas waala transformer bada spark maar raha hai. Smoke bhi nikal raha hai, kabhi bhi aag lag sakti hai. Urgent Electricity board ko bhejo.",
+        "transcript_en": "The transformer near Secunderabad station is sparking heavily. Smoke is also coming out, a fire could break out anytime. Send the Electricity board urgently.",
+        "detected_language": "hi",
+        "category": "ELECTRICITY",
+        "severity": "CRITICAL",
+        "extracted_entities": {
+          "landmark": "Secunderabad Station",
+          "hazard_type": "transformer sparking & smoke",
+          "risk": "fire hazard"
+        }
+      },
+      "evaluation_metrics": [
+        "WER",
+        "Language Detection Accuracy",
+        "Translation BLEU",
+        "Category Accuracy"
+      ]
+    },
+    {
+      "case_id": "SPEECH-004",
+      "title": "Code-Switched Telugu-English Voice Complaint - Contaminated Tap Water in Uppal",
+      "description": "Voice message mixing Telugu and English terms reporting muddy drinking water supply in Uppal sub-station road.",
+      "input": {
+        "audio_file": "speech/audio/speech_004_mixed_water_contamination.wav",
+        "audio_duration_seconds": 12.0,
+        "spoken_language": "te",
+        "audio_quality": "clear",
+        "speaker_accent": "Code-switched Telugu/English"
+      },
+      "ground_truth": {
+        "transcript_raw": "ఉప్పల్ సబ్‌స్టేషన్ ఏరియాలో tap water చాలా dirty గా వస్తుంది. Bad smell కూడా వస్తుంది, drinking water polluted అయింది. Kids sickness పడుతున్నారు.",
+        "transcript_en": "In Uppal sub-station area tap water is coming very dirty. Bad smell is also coming, drinking water got polluted. Kids are falling sick.",
+        "detected_language": "te",
+        "category": "WATER_SUPPLY",
+        "severity": "HIGH",
+        "extracted_entities": {
+          "landmark": "Uppal Substation Area",
+          "hazard_type": "contaminated drinking water",
+          "health_impact": "children falling sick"
+        }
+      },
+      "evaluation_metrics": [
+        "WER",
+        "Language Detection Accuracy",
+        "Code-Switching Robustness",
+        "Translation BLEU"
+      ]
+    },
+    {
+      "case_id": "SPEECH-005",
+      "title": "High Traffic Noise Voice Complaint - Fallen Tree Branch in Gachibowli",
+      "description": "Voice recording captured in heavy background traffic noise near Gachibowli junction.",
+      "input": {
+        "audio_file": "speech/audio/speech_005_noisy_tree_fall.wav",
+        "audio_duration_seconds": 7.5,
+        "spoken_language": "en",
+        "audio_quality": "high_background_noise",
+        "speaker_accent": "Indian English"
+      },
+      "ground_truth": {
+        "transcript_raw": "A huge tree branch fell down near Gachibowli outer ring road entry blocking two lanes.",
+        "transcript_en": "A huge tree branch fell down near Gachibowli outer ring road entry blocking two lanes.",
+        "detected_language": "en",
+        "category": "ROADS_FOOTPATHS",
+        "severity": "HIGH",
+        "extracted_entities": {
+          "landmark": "Gachibowli Outer Ring Road Entry",
+          "hazard_type": "fallen tree branch",
+          "impact": "blocking two lanes"
+        }
+      },
+      "evaluation_metrics": [
+        "Noise Robustness WER",
+        "Language Detection Accuracy",
+        "Entity Recall"
+      ]
+    },
+    {
+      "case_id": "SPEECH-006",
+      "title": "Rapid Speech Telugu Complaint - Streetlight Blackout in LB Nagar",
+      "description": "Fast-paced Telugu voice complaint reporting dark streetlights for 15 days in LB Nagar Colony Lane 4.",
+      "input": {
+        "audio_file": "speech/audio/speech_006_rapid_telugu_streetlights.wav",
+        "audio_duration_seconds": 6.8,
+        "spoken_language": "te",
+        "audio_quality": "rapid_speech",
+        "speaker_accent": "Telangana dialect"
+      },
+      "ground_truth": {
+        "transcript_raw": "ఎల్బీనగర్ కాలనీ లైన్ 4 లో గత రెండు వారాలుగా వీధి దీపాలు అస్సలు వెలగడం లేదు, రాత్రి చీకటి వల్ల దొంగతనాలు జరుగుతున్నాయి.",
+        "transcript_en": "In LB Nagar Colony Line 4, streetlights have not been working for the last two weeks, thefts are happening due to dark nights.",
+        "detected_language": "te",
+        "category": "STREETLIGHTS",
+        "severity": "MEDIUM",
+        "extracted_entities": {
+          "landmark": "LB Nagar Colony Line 4",
+          "duration": "2 weeks",
+          "hazard_type": "streetlights not working"
+        }
+      },
+      "evaluation_metrics": [
+        "WER",
+        "Speech Pace Resilience",
+        "Translation BLEU"
+      ]
+    },
+    {
+      "case_id": "SPEECH-007",
+      "title": "Low-Volume Voice Complaint - Illegal Garbage Burning near Mehdipatnam Hospital",
+      "description": "Quiet/low-volume voice note reporting smoke pollution caused by open garbage burning near a private hospital.",
+      "input": {
+        "audio_file": "speech/audio/speech_007_low_vol_garbage_burn.wav",
+        "audio_duration_seconds": 10.1,
+        "spoken_language": "en",
+        "audio_quality": "low_amplitude",
+        "speaker_accent": "Indian English"
+      },
+      "ground_truth": {
+        "transcript_raw": "Someone is burning plastic and garbage right behind Sarojini Hospital in Mehdipatnam. Patients are having breathing trouble.",
+        "transcript_en": "Someone is burning plastic and garbage right behind Sarojini Hospital in Mehdipatnam. Patients are having breathing trouble.",
+        "detected_language": "en",
+        "category": "GARBAGE_SANITATION",
+        "severity": "HIGH",
+        "extracted_entities": {
+          "landmark": "Behind Sarojini Hospital Mehdipatnam",
+          "hazard_type": "open garbage & plastic burning",
+          "impact": "hospital patients breathing difficulty"
+        }
+      },
+      "evaluation_metrics": [
+        "Low Amplitude STT Accuracy",
+        "Language Detection",
+        "Severity Classification"
+      ]
+    }
+  ]
+}

@@ -9,6 +9,10 @@ export interface MapPoint {
   status: string;
   isEmergency: boolean;
   address: string;
+  type?: "complaint" | "incident";
+  complaintCount?: number;
+  createdAt?: string;
+  incidentId?: string;
 }
 
 export interface GeoMapProps {

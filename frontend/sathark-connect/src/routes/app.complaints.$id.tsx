@@ -36,7 +36,17 @@ export const Route = createFileRoute("/app/complaints/$id")({
 function Page() {
   const { id } = useParams({ from: "/app/complaints/$id" });
   const { complaints, users, departments, user, updateComplaintStatus, addRemark, assignComplaint } = useApp();
-  const complaint = complaints.find((c) => c.id === id);
+  const [fetchedComplaint, setFetchedComplaint] = useState<any>(null);
+
+  useEffect(() => {
+    if (!complaints.find((c) => c.id === id)) {
+      api.getComplaint(id).then((data) => {
+        if (data) setFetchedComplaint(data);
+      });
+    }
+  }, [id, complaints]);
+
+  const complaint = complaints.find((c) => c.id === id) || fetchedComplaint;
   const [status, setStatus] = useState<ComplaintStatus | "">("");
   const [note, setNote] = useState("");
   const [remark, setRemark] = useState("");

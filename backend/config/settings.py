@@ -69,9 +69,13 @@ class Settings(BaseSettings):
 
     # -- AI / ML Cloud API Keys ----------------------------------------------
     groq_api_key: str = ""
+    gemini_api_key: str = ""
+    gemini_timeout: float = 30.0
+    gemini_max_retries: int = 2
+    groq_model: str = "openai/gpt-oss-20b"
+    groq_max_tokens: int = 1024
     groq_timeout: float = 30.0
     groq_max_retries: int = 2
-    gemini_api_key: str = ""
 
     # -- Embedding Model (Gemini) -------------------------------------------
     embedding_model_name: str = "gemini-embedding-001"

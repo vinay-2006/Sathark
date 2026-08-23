@@ -1,0 +1,206 @@
+{
+  "cases": [
+    {
+      "case_id": "FEEDBACK-001",
+      "title": "Resolved + 5 Stars + Excellent Resolution Praise",
+      "description": "Citizen verifies resolution of pothole repair with a 5-star rating and positive comment.",
+      "input": {
+        "feedback_id": "FDB-2026-001",
+        "incident_id": "INC-0045",
+        "rating": 5,
+        "status_reported_by_citizen": "RESOLVED",
+        "comment": "Extremely fast response! The pothole near CBIT was completely filled and asphalt levelled within 24 hours. Great job by GHMC team.",
+        "photo_attachment": "uploads/feedback_cbit_repaired.jpg"
+      },
+      "ground_truth": {
+        "satisfaction_category": "SATISFIED",
+        "resolution_verified": true,
+        "reopen_required": false,
+        "feedback_sentiment": "POSITIVE",
+        "system_action": "CLOSE_INCIDENT_PERMANENTLY",
+        "quality_score": 1.0
+      },
+      "evaluation_metrics": [
+        "Sentiment Accuracy",
+        "Reopen Decision Precision",
+        "Quality Rating Calibration"
+      ]
+    },
+    {
+      "case_id": "FEEDBACK-002",
+      "title": "Resolved + 2 Stars + Dissatisfaction with SLA Delay",
+      "description": "Work was completed but citizen gives 2 stars due to 14 days delay.",
+      "input": {
+        "feedback_id": "FDB-2026-002",
+        "incident_id": "INC-0032",
+        "rating": 2,
+        "status_reported_by_citizen": "RESOLVED",
+        "comment": "The water leak is finally fixed, but it took almost two weeks and three follow-up calls. Response time was very poor.",
+        "photo_attachment": null
+      },
+      "ground_truth": {
+        "satisfaction_category": "DISSATISFIED_WITH_DELAY",
+        "resolution_verified": true,
+        "reopen_required": false,
+        "feedback_sentiment": "NEGATIVE_DELAY",
+        "system_action": "LOG_SLA_BREACH_METRIC",
+        "root_cause_tag": "SLA_LATENCY"
+      },
+      "evaluation_metrics": [
+        "Root-Cause Classification",
+        "Sentiment Classification",
+        "Reopen Decision Precision"
+      ]
+    },
+    {
+      "case_id": "FEEDBACK-003",
+      "title": "Not Resolved + 1 Star + False Closure Dispute ('Still Leaking')",
+      "description": "Field team marked work resolved, but citizen reports water main is still leaking heavily and attaches photo proof.",
+      "input": {
+        "feedback_id": "FDB-2026-003",
+        "incident_id": "INC-0082",
+        "rating": 1,
+        "status_reported_by_citizen": "NOT_RESOLVED",
+        "comment": "The worker just put mud over the pipe! Water is still leaking heavily and flooding the road. False resolution status!",
+        "photo_attachment": "uploads/feedback_still_leaking.jpg"
+      },
+      "ground_truth": {
+        "satisfaction_category": "FALSE_RESOLUTION_DISPUTE",
+        "resolution_verified": false,
+        "reopen_required": true,
+        "feedback_sentiment": "CRITICAL_DISPUTE",
+        "system_action": "REOPEN_INCIDENT_WITH_ESCALATION",
+        "escalation_priority": "CRITICAL"
+      },
+      "evaluation_metrics": [
+        "Reopen Trigger Precision",
+        "Dispute Resolution Flagging",
+        "Escalation Accuracy"
+      ]
+    },
+    {
+      "case_id": "FEEDBACK-004",
+      "title": "Citizen Feedback Indicating Wrong Category Assignment",
+      "description": "Citizen clarifies that reported issue was categorized as Sanitation, but is actually an underground Water Supply pipe rupture.",
+      "input": {
+        "feedback_id": "FDB-2026-004",
+        "incident_id": "INC-0091",
+        "rating": 2,
+        "status_reported_by_citizen": "PARTIALLY_RESOLVED",
+        "comment": "Sanitation department came but said this is drinking water pipeline rupture, not garbage drain. Wrong department assigned!",
+        "photo_attachment": null
+      },
+      "ground_truth": {
+        "satisfaction_category": "MISCLASSIFICATION_FEEDBACK",
+        "resolution_verified": false,
+        "reopen_required": true,
+        "feedback_sentiment": "MISCLASSIFICATION",
+        "system_action": "RECATEGORIZE_AND_REASSIGN",
+        "corrected_category": "WATER_SUPPLY",
+        "target_department": "HMWS&SB"
+      },
+      "evaluation_metrics": [
+        "Category Re-assignment Precision",
+        "Department Routing Accuracy"
+      ]
+    },
+    {
+      "case_id": "FEEDBACK-005",
+      "title": "Field Team Feedback Indicating Wrong Priority Level",
+      "description": "Assigned junior officer feedback noting that a Low priority ticket should be High due to hospital blocking.",
+      "input": {
+        "feedback_id": "FDB-2026-005",
+        "incident_id": "INC-0120",
+        "rating": 3,
+        "status_reported_by_citizen": "IN_PROGRESS",
+        "comment": "Field inspection reveals tree branch is resting on 11kV transformer wire right outside hospital. System marked Low, must be CRITICAL.",
+        "photo_attachment": "uploads/transformer_tree_danger.jpg"
+      },
+      "ground_truth": {
+        "satisfaction_category": "MISPRIORITIZATION_FEEDBACK",
+        "resolution_verified": false,
+        "reopen_required": false,
+        "feedback_sentiment": "PRIORITY_UPGRADE_REQUEST",
+        "system_action": "REPRIORITIZE_ESCALATE",
+        "corrected_priority": "CRITICAL"
+      },
+      "evaluation_metrics": [
+        "Priority Re-assessment Accuracy",
+        "Officer Feedback Processing"
+      ]
+    },
+    {
+      "case_id": "FEEDBACK-006",
+      "title": "Resolved + 4 Stars + Gravel Cleanliness Remark",
+      "description": "Pothole filled well, but citizen requests clearing remaining loose gravel from lane.",
+      "input": {
+        "feedback_id": "FDB-2026-006",
+        "incident_id": "INC-0105",
+        "rating": 4,
+        "status_reported_by_citizen": "RESOLVED",
+        "comment": "Pothole filling is sturdy, thank you! Please send a sweeper to clear loose stone gravel left on the sides.",
+        "photo_attachment": null
+      },
+      "ground_truth": {
+        "satisfaction_category": "MINOR_CLEANUP_NOTE",
+        "resolution_verified": true,
+        "reopen_required": false,
+        "feedback_sentiment": "MOSTLY_POSITIVE",
+        "system_action": "CLOSE_WITH_LOW_PRIORITY_SWEEPER_TASK"
+      },
+      "evaluation_metrics": [
+        "Sentiment Precision",
+        "Secondary Task Extraction"
+      ]
+    },
+    {
+      "case_id": "FEEDBACK-007",
+      "title": "Alleged False Resolution Without Site Visit",
+      "description": "Citizen reports ticket marked closed by system without any physical worker visiting site.",
+      "input": {
+        "feedback_id": "FDB-2026-007",
+        "incident_id": "INC-0110",
+        "rating": 1,
+        "status_reported_by_citizen": "NOT_RESOLVED",
+        "comment": "Nobody came to inspect or repair the open drain! Status was changed to resolved automatically. Please check supervisor.",
+        "photo_attachment": "uploads/unattended_drain.jpg"
+      },
+      "ground_truth": {
+        "satisfaction_category": "UNATTENDED_FALSE_CLOSURE",
+        "resolution_verified": false,
+        "reopen_required": true,
+        "feedback_sentiment": "CRITICAL_COMPLAINT",
+        "system_action": "REOPEN_AND_FLAG_SUPERVISOR_AUDIT"
+      },
+      "evaluation_metrics": [
+        "False Closure Identification",
+        "Audit Flagging Precision"
+      ]
+    },
+    {
+      "case_id": "FEEDBACK-008",
+      "title": "Partial Resolution + 3 Stars + Asphalt Resurfacing Pending",
+      "description": "Water leak fixed underground, but road trench left unpaved without asphalt cover.",
+      "input": {
+        "feedback_id": "FDB-2026-008",
+        "incident_id": "INC-0115",
+        "rating": 3,
+        "status_reported_by_citizen": "PARTIALLY_RESOLVED",
+        "comment": "Water pipe leak was fixed, but the dug-up trench has been left with loose dirt. Needs asphalt tar patch.",
+        "photo_attachment": "uploads/dug_trench_unpaved.jpg"
+      },
+      "ground_truth": {
+        "satisfaction_category": "PARTIAL_CIVIC_REPAIR",
+        "resolution_verified": false,
+        "reopen_required": true,
+        "feedback_sentiment": "PARTIAL_SATISFACTION",
+        "system_action": "ROUTE_TO_ROAD_RESURFACING_DEPT",
+        "target_department": "GHMC_ROADS"
+      },
+      "evaluation_metrics": [
+        "Inter-Departmental Hand-off Classification",
+        "Reopen Decision Precision"
+      ]
+    }
+  ]
+}
